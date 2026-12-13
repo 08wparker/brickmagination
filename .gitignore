@@ -1,0 +1,14 @@
+.venv/
+__pycache__/
+.pytest_cache/
+.DS_Store
+runs/
+output/
+*.tmp
+.env
+.env.*
+!.env.example
+log.out
+scratch_batch/
+.blocked_terms
+inventory/

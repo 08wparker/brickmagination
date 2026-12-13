@@ -1,0 +1,149 @@
+"""Thin wrapper over the BrickAgent engine: stricter validation, stats, and running a build script."""
+
+from __future__ import annotations
+
+import contextlib
+import io
+import json
+import os
+import subprocess
+import sys
+from collections import Counter
+from dataclasses import asdict, dataclass, field
+from pathlib import Path
+
+import brickagent as ba
+
+
+@dataclass
+class Report:
+    ok: bool
+    parts: int
+    components: int
+    issues: list[str] = field(default_factory=list)
+
+    def to_dict(self) -> dict:
+        return asdict(self)
+
+    def __str__(self) -> str:
+        head = f"{'OK' if self.ok else 'FAILED'}: {self.parts} parts, {self.components} connected component(s)"
+        return "\n".join([head, *self.issues])
+
+
+def _label(i: int, p) -> str:
+    x, y, z = (round(v, 3) for v in p.pos)
+    return f"#{i} {p.stem} ({ba.name(p.stem)}) colour {p.color} at ({x}, {y}, {z}) LDU"
+
+
+def validate(model, *, require_single_component: bool = True) -> Report:
+    """Run the engine check, then also require one connected piece.
+
+    The engine accepts loose bricks that merely stay put (side by side on the ground, or a brick resting
+    on a smooth tile). Positions are LDU as in the engine's messages: 20 per stud, 8 per plate, -y is up.
+    """
+    flat = ba.parts(model)
+    issues: list[str] = []
+    try:
+        with contextlib.redirect_stdout(io.StringIO()):  # check() prints "N parts"
+            ba.check(model)
+    except ValueError as e:
+        issues += str(e).splitlines()
+    comps = [sorted(c) for c in ba.connections(model).components] if flat else []
+    if require_single_component and len(comps) > 1:
+        comps.sort(key=lambda c: (-len(c), c[0]))
+        main = comps[0]
+        issues.append(
+            f"not one connected piece: {len(comps)} components; the largest has {len(main)} parts. "
+            "Every other group below touches nothing in the main build (no stud connection); "
+            "move it onto studs of the main build or remove it"
+        )
+        for c in comps[1:]:
+            issues.append(f"stray component of {len(c)} part(s): " + "; ".join(_label(i, flat[i]) for i in c[:8])
+                          + (f"; and {len(c) - 8} more" if len(c) > 8 else ""))
+    return Report(not issues, len(flat), len(comps), issues)
+
+
+def stats(model) -> dict:
+    """Part count, bounding box and counts by part and colour. Bounding box includes studs."""
+    flat = ba.parts(model)
+    if not flat:
+        return {"parts": 0, "size_studs": [0, 0], "height_plates": 0, "by_part": {}, "by_colour": {}}
+    lo, hi = ba.measure(model)
+    names = {}
+    for n, code in ba.catalog.load_catalog().color_to_code.items():
+        if code not in names or len(n) < len(names[code]):
+            names[code] = n
+    return {
+        "parts": len(flat),
+        "size_studs": [round((hi[0] - lo[0]) / 20, 2), round((hi[2] - lo[2]) / 20, 2)],  # x, z
+        "height_plates": round((hi[1] - lo[1]) / 8, 2),
+        "by_part": dict(Counter(p.stem for p in flat)),
+        "by_colour": dict(Counter(names.get(p.color, str(p.color)) for p in flat)),
+    }
+
+
+_MARK = "BRICKMAGINATION_REPORT:"
+_RUNNER = f"""
+import json, runpy, sys
+from brickmagination.engine import validate, stats
+ns = runpy.run_path(sys.argv[1], run_name="build_script")
+model = ns["build"]()
+out = validate(model).to_dict()
+out["stats"] = stats(model)
+if len(sys.argv) > 2:
+    from brickagent import write
+    write(model, sys.argv[2])
+print("{_MARK}" + json.dumps(out))
+"""
+
+
+@dataclass
+class RunResult:
+    exit_code: int | None  # None if the timeout hit
+    stdout: str
+    stderr: str
+    report: dict | None  # validate() report plus "stats"; None if the script crashed before reporting
+    timed_out: bool = False
+
+
+def run_build_script(script_path, palette_path=None, timeout: float = 120, mpd_path=None, *, cwd=None,
+                     scrub_env: bool = False, check_script: bool | None = None) -> RunResult:
+    """Run a script defining build() -> Assembly in a subprocess restricted to the palette.
+
+    BRICKAGENT_SET is read once per process, hence the subprocess. Parts outside the palette fail at
+    add() (the traceback is in stderr); colours outside it or over stock show up in report["issues"].
+
+    scrub_env=True marks the script as untrusted (model-written). Such a script is first put through the static check in
+    brickmagination.guard (check_script defaults to scrub_env); a rejected script is not run, and the reason is returned in
+    `stderr` with `report` None, which the build loop hands to the model as an ordinary failure. This is a guard rail,
+    not a sandbox (see SECURITY.md).
+    """
+    if scrub_env if check_script is None else check_script:
+        from .guard import check_file
+
+        problem = check_file(script_path)
+        if problem:
+            return RunResult(2, "", problem, None)
+    env = dict(os.environ)
+    if scrub_env:  # for untrusted (model-written) scripts: keep secrets out of their environment
+        env = {k: v for k, v in env.items() if not any(w in k.upper() for w in ("KEY", "TOKEN", "SECRET", "PASSWORD"))}
+    if palette_path:
+        env["BRICKAGENT_SET"] = str(Path(palette_path).resolve())
+    else:
+        env.pop("BRICKAGENT_SET", None)
+    cmd = [sys.executable, "-c", _RUNNER, str(Path(script_path).resolve())]
+    if mpd_path:
+        cmd.append(str(Path(mpd_path).resolve()))
+    try:
+        p = subprocess.run(cmd, env=env, cwd=cwd, capture_output=True, text=True, timeout=timeout)
+    except subprocess.TimeoutExpired as e:
+        out = e.stdout.decode() if isinstance(e.stdout, bytes) else (e.stdout or "")
+        err = e.stderr.decode() if isinstance(e.stderr, bytes) else (e.stderr or "")
+        return RunResult(None, out, err, None, True)
+    report, lines = None, []
+    for line in p.stdout.splitlines():
+        if line.startswith(_MARK):
+            report = json.loads(line[len(_MARK):])
+        else:
+            lines.append(line)
+    return RunResult(p.returncode, "\n".join(lines), p.stderr, report)

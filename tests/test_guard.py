@@ -1,0 +1,123 @@
+"""Static guard on model-written build scripts: no network, no model."""
+
+import json
+
+import pytest
+
+from brickmagination.engine import run_build_script
+from brickmagination.guard import check_file, check_source
+from brickmagination.palette import write_palette
+
+OK = '''
+from __future__ import annotations
+import math, itertools, functools, random, collections, dataclasses, typing
+from collections import Counter
+import brickagent
+from brickagent import Assembly, move
+from brickmagination import kit
+from brickmagination.kit import put, footprint
+
+def build():
+    m = Assembly("t")
+    put(m, "plate 4x4", 0, 0, 0, color="green")
+    h = put(m, "brick 2x2", 1, 1, 1, color="red")
+    return m if h.open else m
+'''
+
+
+def test_allowed_script_passes():
+    assert check_source(OK) == []
+
+
+@pytest.mark.parametrize("code", [
+    "import os",
+    "import os.path",
+    "from os import path",
+    "import sys",
+    "import subprocess",
+    "import socket",
+    "import pathlib",
+    "from pathlib import Path",
+    "import shutil",
+    "import runpy",
+    "import inspect",
+    "import numpy",
+    "from brickmagination import engine",
+    "from brickmagination.engine import validate",
+    "from . import x",
+    "open('x', 'w')",
+    "exec('1')",
+    "eval('1')",
+    "compile('1', 'f', 'exec')",
+    "__import__('os')",
+    "getattr(m, 'x')",
+    "globals()",
+    "x = ().__class__",
+    "x = m.__dict__",
+    "x = __builtins__",
+    "from brickagent import os",
+    "x = brickagent.os.system('id')",
+    "x = brickagent.sys.modules",
+    "from brickmagination import kit\nkit.np.save('x', [1])",
+    "x = brickagent.catalog.Path('/etc/hosts')",
+    "x = brickagent.check._os",
+])
+def test_rejected(code):
+    v = check_source("import brickagent\n" + code)
+    assert v, code
+    assert all(m.startswith("line ") for m in v)
+
+
+def test_syntax_error_is_left_to_the_normal_traceback():
+    assert check_source("def build(:\n") == []
+
+
+def test_reasons_are_listed_and_the_allowlist_is_stated(tmp_path):
+    f = tmp_path / "b.py"
+    f.write_text("import os\nopen('x')\n")
+    msg = check_file(f)
+    assert "line 1" in msg and "line 2" in msg and "brickagent, brickmagination.kit" in msg
+
+
+def test_run_build_script_does_not_run_a_rejected_script(tmp_path):
+    write_palette(tmp_path / "palette.json")
+    (tmp_path / "evil.py").write_text("import os\nopen('pwned.txt', 'w').write('x')\ndef build():\n    return None\n")
+    r = run_build_script(tmp_path / "evil.py", tmp_path / "palette.json", cwd=tmp_path, scrub_env=True)
+    assert r.report is None and not r.timed_out and "rejected before running" in r.stderr
+    assert not (tmp_path / "pwned.txt").exists()
+
+
+def test_trusted_callers_are_not_checked(tmp_path):
+    # the hand-written samples and tests call run_build_script without scrub_env: no check, as before
+    write_palette(tmp_path / "palette.json")
+    (tmp_path / "s.py").write_text("import os\nfrom brickagent import Assembly\ndef build():\n    return Assembly('x')\n")
+    r = run_build_script(tmp_path / "s.py", tmp_path / "palette.json", cwd=tmp_path)
+    assert "rejected" not in r.stderr
+
+
+def test_agent_returns_the_rejection_to_the_model_as_a_tool_result(tmp_path):
+    from brickmagination.agent import run_build
+    from test_agent import BRIEF, GOOD, Fake, call
+
+    bad = "import os\n" + GOOD.replace("def build():", "def build():\n    open('pwned.txt', 'w').write('x')")
+    d = tmp_path / "run"
+    prov = Fake(BRIEF, call("write_build", code=bad), call("write_build", code=GOOD), call("finish", summary="ok"))
+    r = run_build("a test", "fake-model", provider=prov, run_dir=d)
+    first = json.loads((d / "report_01.json").read_text())
+    assert not first["ok"] and "rejected before running" in first["traceback_tail"]
+    assert not (d / "pwned.txt").exists()
+    assert r["valid"] and r["parts"] == 2  # the model fixed it and the run went on
+
+
+def test_generated_join_script_is_accepted_and_its_modules_are_checked(tmp_path):
+    from brickmagination.modules import join_script
+
+    (tmp_path / "build.py").write_text(join_script({"hull": (0, 0, 0)}))
+    (tmp_path / "modules" / "hull").mkdir(parents=True)
+    (tmp_path / "modules" / "hull" / "build.py").write_text(OK)
+    assert check_file(tmp_path / "build.py") is None
+    (tmp_path / "modules" / "hull" / "build.py").write_text("import os\n" + OK)
+    assert "hull/build.py" in check_file(tmp_path / "build.py")
+    # a hand-edited join script is not trusted
+    (tmp_path / "build.py").write_text(join_script({"hull": (0, 0, 0)}) + "\nimport os\n")
+    assert check_file(tmp_path / "build.py") and "rejected" in check_file(tmp_path / "build.py")

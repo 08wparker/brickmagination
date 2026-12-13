@@ -1,0 +1,150 @@
+{
+ "subject": "Pirate galleon without sails",
+ "size_studs": {
+  "width": 22,
+  "depth": 60
+ },
+ "height_plates": 90,
+ "symmetry": "left-right",
+ "masses": [
+  {
+   "name": "keel_and_lower_hull",
+   "shape": "tapered inverted-slope hull bottom with narrow black keel spine stepping outward to midship beam",
+   "size_studs": [
+    14,
+    44
+   ],
+   "height_plates": 12,
+   "colour": "reddish brown",
+   "position": "bottom center running along hull length from bow taper to stern base (plates 0 to 12)"
+  },
+  {
+   "name": "gun_deck_hull_sides",
+   "shape": "flared hull walls with black wale stripes, yellow trim lines, and five recessed gun ports per side",
+   "size_studs": [
+    16,
+    46
+   ],
+   "height_plates": 12,
+   "colour": "reddish brown",
+   "position": "above lower hull forming full hull sides (plates 12 to 24)"
+  },
+  {
+   "name": "cannons_broadside",
+   "shape": "ten round-brick cannon barrels on plate carriages protruding from port and starboard gun ports",
+   "size_studs": [
+    16,
+    28
+   ],
+   "height_plates": 3,
+   "colour": "black",
+   "position": "inside gun deck projecting through both midship hull sides (plates 16 to 19)"
+  },
+  {
+   "name": "bow_prow_and_forecastle",
+   "shape": "pointed stepped prow rising to a raised forward deck with dark railings and anchor details",
+   "size_studs": [
+    12,
+    12
+   ],
+   "height_plates": 18,
+   "colour": "reddish brown",
+   "position": "front of hull ahead of main deck (plates 10 to 28)"
+  },
+  {
+   "name": "bowsprit_and_figurehead",
+   "shape": "stepped upward-angled black bowsprit with small spritsail yard above a sculpted yellow and white figurehead",
+   "size_studs": [
+    6,
+    12
+   ],
+   "height_plates": 14,
+   "colour": "yellow",
+   "position": "projecting forward from bow stem (plates 18 to 32)"
+  },
+  {
+   "name": "main_deck_and_railings",
+   "shape": "plank-tiled waist deck with bulwark railings, central cargo grate hatch, capstan, and companionway stairs",
+   "size_studs": [
+    14,
+    24
+   ],
+   "height_plates": 6,
+   "colour": "tan",
+   "position": "midship deck between forecastle and quarterdeck (plates 20 to 26)"
+  },
+  {
+   "name": "deck_rowboat",
+   "shape": "compact tapered boat with inverted-slope bow and stern, tan thwart benches, and stowed tile oars",
+   "size_studs": [
+    4,
+    10
+   ],
+   "height_plates": 5,
+   "colour": "reddish brown",
+   "position": "centered on main deck cradle between foremast and mainmast (plates 21 to 26)"
+  },
+  {
+   "name": "stern_captains_cabin",
+   "shape": "two-story aft superstructure with overhanging transom, framed yellow multi-pane rear and side windows, and trim",
+   "size_studs": [
+    14,
+    14
+   ],
+   "height_plates": 14,
+   "colour": "reddish brown",
+   "position": "rear of hull above gun deck (plates 22 to 36)"
+  },
+  {
+   "name": "stern_poop_deck_and_lanterns",
+   "shape": "top stern castle deck with cap-tiled railings, ship wheel helm, stern flagstaff, and three yellow-globed rear lanterns",
+   "size_studs": [
+    12,
+    10
+   ],
+   "height_plates": 10,
+   "colour": "black",
+   "position": "uppermost aft section above captain's cabin (plates 36 to 46)"
+  },
+  {
+   "name": "foremast_with_yards",
+   "shape": "slim tapered round-brick mast with plated crow's nest and two bare black horizontal yards",
+   "size_studs": [
+    18,
+    4
+   ],
+   "height_plates": 54,
+   "colour": "tan",
+   "position": "forward deck just aft of forecastle (plates 22 to 76)"
+  },
+  {
+   "name": "mainmast_with_yards",
+   "shape": "tallest slim tapered round-brick mast with crow's nest, two wide bare black yards, and red-and-black top pennant",
+   "size_studs": [
+    22,
+    4
+   ],
+   "height_plates": 69,
+   "colour": "tan",
+   "position": "center of main deck behind rowboat (plates 21 to 90)"
+  },
+  {
+   "name": "mizzenmast_with_yards",
+   "shape": "shorter slim tapered round-brick mast with crow's nest and two narrow bare black yards",
+   "size_studs": [
+    14,
+    4
+   ],
+   "height_plates": 40,
+   "colour": "tan",
+   "position": "aft on quarterdeck ahead of poop deck (plates 30 to 70)"
+  }
+ ],
+ "views": {
+  "front": "Symmetric V-shaped hull tapering sharply to a black keel beneath a sculpted yellow and white figurehead and stepped bowsprit; dark broadside cannon muzzles peek out on both flanks, while the three bare masts and tiered black horizontal yards form a wide cross-ribbed silhouette.",
+  "side": "Classic sweeping galleon profile from the protruding bowsprit and raised forecastle down to the lower midship waist with five recessed gun ports and protruding cannons, then stepping dramatically upward across the quarterdeck, windowed captain's cabin, poop deck, and three stern lanterns, crowned by three slim masts with crow's nests and no sails.",
+  "top": "Teardrop hull footprint tapering to a sharp prow and narrowing gently toward a flat windowed stern transom, revealing the tan-planked main deck, cargo hatch, rowboat cradled midship, helm on the poop deck, and three pairs of perpendicular black yards crossing the hull."
+ },
+ "target_parts": 1000,
+ "notes": "Build the solid hull bottom around a central black keel using tiered 3665a, 3660b, and 3747b inverted slopes in reddish brown reinforced internally with 2x4, 2x6, and 4x6 plates and bricks so the structure is rigid. Add continuous black 1-plate wales and yellow trim strips along the hull sides, leaving five 2x2-stud gun port openings per side with red 1x2 plate shutter accents and black/dark bluish gray 3062b round-brick cannon barrels seated on tan 2x2 plate carriages. Shape the sharp prow with stepped plates and inverted slopes, mounting a yellow and white figurehead made from cheese slopes (54200, 85984), 1x1 plates, and a 3062b head directly under a stepped black bowsprit (plates and 3040b slopes). Plank the main deck in tan tiles (2431, 6636, 87079) mixed with plates for stud grip, adding a dark bluish gray tiled cargo grate, a 3941 round-brick capstan, stepped-plate ladders, and a removable 10x4-stud rowboat constructed with 3665a/3660b ends, reddish brown sides, tan 1x2 plate benches, and tan 1x4 tile oars. Build the multi-level stern with an overhanging gallery of inverted slopes, glowing yellow cabin windows divided by black/reddish brown 1x1 brick and tile mullions on the rear transom and aft sides, a poop deck with a round-plate ship wheel, and three rear lanterns made from black 6141 plates, yellow 3062b bricks, and black 98138 tiles. Construct the three slim masts by stacking 3941 2x2 round bricks up to plated 4x4 crow's nests ringed with reddish brown/black 1x1 bricks and tiles, then continuing upward with 3062b 1x1 round bricks; attach bare horizontal yards built from black 1x6/1x8/1x10 plates capped with tiles and centered on 2x2 plates, leaving all masts completely without sails."
+}

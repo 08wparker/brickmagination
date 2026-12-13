@@ -1,0 +1,28 @@
+{
+ "model": "gemini-4-neon",
+ "prompt": "a small pirate ship with no sails: hull, deck and a raised stern",
+ "valid": true,
+ "parts": 60,
+ "components": 1,
+ "versions": 2,
+ "turns": 5,
+ "input_tokens": 153392,
+ "output_tokens": 45314,
+ "est_cost_usd": 1.1399,
+ "est_cost_capped_basis_usd": 1.2549,
+ "seconds": 369.5,
+ "stop_reason": "finished",
+ "caps": {
+  "max_turns": 25,
+  "max_cost_usd": 3.0,
+  "max_total_tokens": null,
+  "wall_clock_s": 1800,
+  "max_output_tokens": 250000,
+  "max_renders": 20
+ },
+ "instructions": {
+  "pages": 13,
+  "steps": 12,
+  "seconds": 267.9
+ }
+}

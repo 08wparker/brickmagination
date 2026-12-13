@@ -1,0 +1,28 @@
+{
+ "model": "gemini-4-neon",
+ "prompt": "a castle, about 400 pieces: outer walls with battlements, four corner towers of different heights, a gatehouse with an arched gate, a central keep taller than the walls, a courtyard, windows and flags",
+ "valid": true,
+ "parts": 449,
+ "components": 1,
+ "versions": 5,
+ "turns": 9,
+ "input_tokens": 728409,
+ "output_tokens": 119977,
+ "est_cost_usd": 3.9849,
+ "est_cost_capped_basis_usd": 4.5312,
+ "seconds": 895.6,
+ "stop_reason": "finished",
+ "caps": {
+  "max_turns": 60,
+  "max_cost_usd": 12.0,
+  "max_total_tokens": null,
+  "wall_clock_s": 7200.0,
+  "max_output_tokens": 800000,
+  "max_renders": 40
+ },
+ "instructions": {
+  "pages": 77,
+  "steps": 76,
+  "seconds": 1070.9
+ }
+}

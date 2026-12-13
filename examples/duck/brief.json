@@ -1,0 +1,106 @@
+{
+ "subject": "small yellow duck",
+ "size_studs": {
+  "width": 6,
+  "depth": 7
+ },
+ "height_plates": 19,
+ "symmetry": "left-right",
+ "masses": [
+  {
+   "name": "feet_and_legs",
+   "shape": "two 1x2 flat feet topped by 1x1 round ankle plates",
+   "size_studs": [
+    4,
+    2
+   ],
+   "height_plates": 2,
+   "colour": "orange",
+   "position": "bottom centre-front under the belly, spaced 2 studs apart left-right"
+  },
+  {
+   "name": "body",
+   "shape": "boxy rounded torso with 45-degree inverted slopes at chest and rear",
+   "size_studs": [
+    4,
+    6
+   ],
+   "height_plates": 5,
+   "colour": "yellow",
+   "position": "centred above the legs, extending from chest front to tail base"
+  },
+  {
+   "name": "wings",
+   "shape": "stepped 1x3 plate bases topped with 33-degree 3x1 slopes",
+   "size_studs": [
+    1,
+    3
+   ],
+   "height_plates": 4,
+   "colour": "yellow",
+   "position": "one on each outer side of the mid-body, sloping down toward the tail"
+  },
+  {
+   "name": "tail",
+   "shape": "upturned wedge built from plate and 1x2 cheese slope",
+   "size_studs": [
+    2,
+    1
+   ],
+   "height_plates": 3,
+   "colour": "yellow",
+   "position": "centred at the rear top edge of the body behind the back tiles"
+  },
+  {
+   "name": "neck",
+   "shape": "2x2 brick column",
+   "size_studs": [
+    2,
+    2
+   ],
+   "height_plates": 3,
+   "colour": "yellow",
+   "position": "centred on the upper front body behind the chest slopes"
+  },
+  {
+   "name": "head",
+   "shape": "4x3 blocky head with inset black eyes and 45-degree sloped crown",
+   "size_studs": [
+    4,
+    3
+   ],
+   "height_plates": 9,
+   "colour": "yellow",
+   "position": "centred atop the neck, overhanging 1 stud forward over the chest"
+  },
+  {
+   "name": "eyes",
+   "shape": "1x1 bricks flush with the front outer corners of the head",
+   "size_studs": [
+    1,
+    1
+   ],
+   "height_plates": 3,
+   "colour": "black",
+   "position": "left and right front corners of the head middle layer"
+  },
+  {
+   "name": "bill",
+   "shape": "2x2 plate base topped by a forward-sloping 1x2 cheese slope",
+   "size_studs": [
+    2,
+    2
+   ],
+   "height_plates": 3,
+   "colour": "orange",
+   "position": "centred on the lower front face of the head, projecting 1 stud forward"
+  }
+ ],
+ "views": {
+  "front": "Wide blocky silhouette with orange webbed feet below a sloped yellow chest, folded wings flaring 1 stud on each side, and a rounded 4-stud-wide head featuring two black eyes flanking a protruding orange bill.",
+  "side": "Recognisable duck profile showing forward-pointing orange toes, inverted chest and tail slopes, a 33-degree sloped wing along the flank, upturned tail tip, short 2-stud neck, and a 3-stud-deep head with the orange bill jutting out in front.",
+  "top": "Symmetrical oval-like layout with the 2x3 smooth tiled head crown and orange bill in front, flanked wings stepping out at mid-body, smooth tiled back, and a narrow upturned tail at the rear."
+ },
+ "target_parts": 40,
+ "notes": "Build from bottom up: two orange 1x2 plates (3023b) for feet topped at the rear studs by orange 1x1 round plates (6141) as legs, supporting a yellow 2x4 belly plate (3020). Add a 2x4 brick (3001) core with pairs of 2x2 inverted 45 slopes (3660b) at front and rear, tied together by a plate layer using two 2x3 plates (3021) that overhang 1 stud on each side for the wings, plus 2x4 (3020), 2x2 (3022), 1x2 (3023b), and 1x4 (3710) plates. Top the outer wing edges with 33-degree 3x1 slopes (4286) sloping toward the tail, add 1x3 tiles (63864) beside them, 1x2 cheese slopes (85984) on the chest, a 2x2 tile (3068b) on the back, and a 1x2 plate plus 1x2 cheese slope for the upturned tail with 1x1 tiles (3070b) at the rear corners. Build the neck with a 2x2 brick (3003), then the head base with 2x4 and 1x4 plates. Form the bill with an orange 2x2 plate (3022) topped by an orange 1x2 cheese slope (85984), flank it with 1x1 yellow plates (3024), and build the eye row from two black 1x1 bricks (3005), a yellow 1x2 brick (3004) between them, and a 2x4 brick (3001) behind. Finish the crown with two inward-facing 45-degree 2x3 slopes (3038) capped by a 2x3 tile (26603)."
+}

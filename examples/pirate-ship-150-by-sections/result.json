@@ -1,0 +1,78 @@
+{
+ "model": "gemini-4-hydrogen",
+ "prompt": "a pirate ship with no sails, about 150 pieces: shaped bow, deck with railing, stern cabin with windows, two mast stubs",
+ "mode": "by-components",
+ "valid": true,
+ "parts": 155,
+ "components": 1,
+ "turns": 40,
+ "input_tokens": 926438,
+ "output_tokens": 192693,
+ "est_cost_usd": 2.8349,
+ "est_cost_capped_basis_usd": 3.1823,
+ "seconds": 1199.7,
+ "stop_reason": "finished",
+ "max_parts": 170,
+ "max_cost_usd": 5.0,
+ "instructions": {
+  "pages": 28,
+  "steps": 27,
+  "seconds": 1117.2
+ },
+ "modules": [
+  {
+   "name": "hull_base",
+   "target_parts": 42,
+   "parts": 38,
+   "turns": 9,
+   "cost_usd": 1.1703,
+   "seconds": 308.1,
+   "valid": true
+  },
+  {
+   "name": "stern_cabin",
+   "target_parts": 34,
+   "parts": 38,
+   "turns": 6,
+   "cost_usd": 0.6333,
+   "seconds": 236.5,
+   "valid": true
+  },
+  {
+   "name": "stern_poop_deck",
+   "target_parts": 20,
+   "parts": 21,
+   "turns": 6,
+   "cost_usd": 0.2059,
+   "seconds": 96.3,
+   "valid": true
+  },
+  {
+   "name": "main_deck_and_bow",
+   "target_parts": 28,
+   "parts": 31,
+   "turns": 6,
+   "cost_usd": 0.5249,
+   "seconds": 231.6,
+   "valid": true
+  },
+  {
+   "name": "main_mast_stub",
+   "target_parts": 15,
+   "parts": 15,
+   "turns": 6,
+   "cost_usd": 0.176,
+   "seconds": 100.6,
+   "valid": true
+  },
+  {
+   "name": "fore_mast_stub",
+   "target_parts": 13,
+   "parts": 12,
+   "turns": 7,
+   "cost_usd": 0.3769,
+   "seconds": 173.2,
+   "valid": true
+  }
+ ]
+}

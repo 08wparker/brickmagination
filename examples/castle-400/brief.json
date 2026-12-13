@@ -1,0 +1,139 @@
+{
+ "subject": "medieval castle",
+ "size_studs": {
+  "width": 24,
+  "depth": 24
+ },
+ "height_plates": 57,
+ "symmetry": "none",
+ "masses": [
+  {
+   "name": "ground_base",
+   "shape": "flat rectangular baseplate made from 8x8 plates with subtle dark green grass accents around the perimeter",
+   "size_studs": [
+    24,
+    24
+   ],
+   "height_plates": 1,
+   "colour": "green",
+   "position": "bottom layer spanning the full 24x24 footprint (x=0..23, z=0..23, y=0..1)"
+  },
+  {
+   "name": "courtyard_floor",
+   "shape": "flat paved courtyard surface with a dark bluish gray cobblestone road from the gatehouse to the keep and a small stone well",
+   "size_studs": [
+    18,
+    18
+   ],
+   "height_plates": 1,
+   "colour": "tan",
+   "position": "centered inside the outer walls (x=3..20, z=3..20, y=1..2)"
+  },
+  {
+   "name": "curtain_walls",
+   "shape": "hollow rectangular perimeter wall, 2 studs thick, with inner wall-walk, arrow-slit windows, and crenellated battlements capped with tiles",
+   "size_studs": [
+    22,
+    22
+   ],
+   "height_plates": 22,
+   "colour": "light bluish gray",
+   "position": "inset 1 stud from the base edges on left, right, back, and front flanks connecting the towers and gatehouse (x=1..22, z=1..22, y=1..23)"
+  },
+  {
+   "name": "gatehouse",
+   "shape": "fortified rectangular gatehouse block with a 4-stud-wide arched opening formed by inverted 45-degree slopes, recessed reddish brown wooden doors, twin windows, blue banners, and battlements",
+   "size_studs": [
+    8,
+    4
+   ],
+   "height_plates": 28,
+   "colour": "light bluish gray",
+   "position": "front center of the outer perimeter protruding 1 stud forward (x=8..15, z=0..3, y=1..29)"
+  },
+  {
+   "name": "front_left_tower",
+   "shape": "square corner tower (shortest) with dark bluish gray base trim, black-backed windows, overhanging plate cornice, and crenellated top",
+   "size_studs": [
+    4,
+    4
+   ],
+   "height_plates": 27,
+   "colour": "light bluish gray",
+   "position": "front-left corner protruding 1 stud past the walls (x=0..3, z=0..3, y=1..28)"
+  },
+  {
+   "name": "front_right_tower",
+   "shape": "square corner tower (second shortest) with dark bluish gray base trim, black-backed windows, overhanging plate cornice, and crenellated top",
+   "size_studs": [
+    4,
+    4
+   ],
+   "height_plates": 31,
+   "colour": "light bluish gray",
+   "position": "front-right corner protruding 1 stud past the walls (x=20..23, z=0..3, y=1..32)"
+  },
+  {
+   "name": "back_right_tower",
+   "shape": "square corner tower (third tallest) with dark bluish gray base trim, black-backed windows, overhanging plate cornice, and crenellated top",
+   "size_studs": [
+    4,
+    4
+   ],
+   "height_plates": 35,
+   "colour": "light bluish gray",
+   "position": "back-right corner protruding 1 stud past the walls (x=20..23, z=20..23, y=1..36)"
+  },
+  {
+   "name": "back_left_tower",
+   "shape": "square corner tower (tallest corner tower) with dark bluish gray base trim, black-backed windows, overhanging plate cornice, and crenellated top",
+   "size_studs": [
+    4,
+    4
+   ],
+   "height_plates": 39,
+   "colour": "light bluish gray",
+   "position": "back-left corner protruding 1 stud past the walls (x=0..3, z=20..23, y=1..40)"
+  },
+  {
+   "name": "central_keep",
+   "shape": "tall square fortress keep with dark bluish gray stepped base slopes, recessed reddish brown entrance door facing the courtyard, black-backed windows on all four faces, and heavy battlements",
+   "size_studs": [
+    8,
+    8
+   ],
+   "height_plates": 45,
+   "colour": "light bluish gray",
+   "position": "centered left-right and set slightly rear of courtyard center (x=8..15, z=10..17, y=2..47)"
+  },
+  {
+   "name": "keep_roof_turret",
+   "shape": "stepped stone roof cap and central watch turret topped with sloped accents and tiles",
+   "size_studs": [
+    4,
+    4
+   ],
+   "height_plates": 4,
+   "colour": "dark bluish gray",
+   "position": "centered atop the central keep parapet (x=10..13, z=12..15, y=47..51)"
+  },
+  {
+   "name": "flags_and_banners",
+   "shape": "brick-built pennant flags with yellow tips on 1x1 round brick poles mounted on all four corner towers and the central keep turret",
+   "size_studs": [
+    2,
+    1
+   ],
+   "height_plates": 6,
+   "colour": "red",
+   "position": "mounted atop the four corner towers and central keep turret (keep flag reaching y=57)"
+  }
+ ],
+ "views": {
+  "front": "Strong stepped silhouette: the central arched gatehouse (y=29) sits between two short curtain wall flanks (y=23) and the front-left (y=28) and front-right (y=32) corner towers, while the taller back-right (y=36) and back-left (y=40) towers and the commanding central keep (y=51, flag y=57) rise prominently behind. The dark arched gateway, recessed reddish brown doors, blue gatehouse banners, dark windows, and red flags create clear focal points.",
+  "side": "Full 3D fortress profile showing a 16-stud-long crenellated curtain wall punctuated by dark arrow slits and dark bluish gray masonry patches, bracketed by shorter front and taller rear corner towers of distinct heights, with the tall central keep and its roof turret rising dramatically from the middle of the enclosure.",
+  "top": "Square 24x24 fortress layout on a green grass base: four protruding 4x4 corner towers, a front 8x4 gatehouse, continuous 2-stud-thick crenellated walls framing an open 18x18 tan courtyard, a dark bluish gray stone pathway leading from the gate to the 8x8 central keep, a small courtyard well, and red flags with yellow accents crowning the five towers."
+ },
+ "target_parts": 400,
+ "notes": "Build the 24x24 base efficiently from nine 8x8 green plates (41539), then layer tan and dark bluish gray plates/tiles inside the 18x18 courtyard for a stone road, paved yard, and a small 2x2 round-brick well with dark green foliage tufts. Construct the curtain walls 2 studs thick using long 1x6, 1x8, 2x6, and 2x8 light bluish gray bricks mixed with occasional dark bluish gray 1x2 and 1x3 bricks for stone texture; keep the inner stud row as a flat wall-walk and top the outer row with alternating 1x1/1x2 merlon bricks and dark bluish gray tiles for battlements. Build the gatehouse 8x4 with a 4-stud-wide, 12-plate-high passage topped by inverted 45-degree 2x1 slopes (3665a) to form the arched gate, flanked by reddish brown doors recessed 1 stud inward, blue tile/plate hanging banners, and orange/yellow 1x1 round plate torches. Build the four 4x4 corner towers to distinct heights (27, 31, 35, and 39 plates) using 2x4 and 1x4 bricks on solid courses and 1x1 black bricks recessed behind 1-stud openings for windows; finish each tower with an overhanging dark bluish gray plate ring, 1x1 merlons capped with tiles, and a flagpole made from two stacked 1x1 round bricks (3062b) holding a red 1x2 plate and yellow 1x1 cheese slope flag. Build the 8x8 central keep with 45-degree 2x2 dark bluish gray base slopes around the lower corners, a recessed arched reddish brown courtyard door, tall black-backed windows on all four walls, crenellated battlements at y=47, a 4x4 dark bluish gray roof turret cap (y=51), and a larger red-and-yellow flagpole banner reaching y=57."
+}

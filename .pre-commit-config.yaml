@@ -1,0 +1,9 @@
+# Secret scanning before every commit. One-time setup:
+#   pip install pre-commit        (or: uv tool install pre-commit, or: brew install pre-commit)
+#   pre-commit install
+# This downloads gitleaks itself; you do not need to install it separately.
+repos:
+  - repo: https://github.com/gitleaks/gitleaks
+    rev: v8.28.0   # not verified when written: use a tag that exists, see https://github.com/gitleaks/gitleaks/releases
+    hooks:
+      - id: gitleaks

@@ -1,0 +1,41 @@
+name: tests
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  offline-tests:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, macos-latest]
+    runs-on: ${{ matrix.os }}
+    env:
+      BRICKNET_DATA: ${{ github.workspace }}/.bricknet-data
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v6
+      - name: Install dependencies
+        run: uv sync
+        env:
+          CFLAGS: ${{ runner.os == 'macOS' && '-Dfdopen=fdopen' || '' }}   # pybullet does not compile on recent macOS clang without it
+      - name: Cache BrickNet collision meshes (about 1 GB)
+        id: meshes
+        uses: actions/cache@v4
+        with:
+          path: .bricknet-data
+          key: bricknet-meshes-${{ runner.os }}-v1
+      - name: Fetch BrickNet collision meshes
+        if: steps.meshes.outputs.cache-hit != 'true'
+        run: uv run python -m bricknet fetch-meshes
+      - name: Offline tests (no API key, no LPub3D; those tests skip)
+        run: >
+          uv run pytest -q
+          tests/test_agent.py tests/test_engine.py tests/test_engine_guards.py tests/test_guard.py tests/test_inventory.py
+          tests/test_instructions.py tests/test_modules.py tests/test_palette.py tests/test_refine.py
+          tests/test_review.py tests/test_setup.py

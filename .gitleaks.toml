@@ -1,0 +1,8 @@
+# gitleaks configuration: the default rules plus an allowlist for test placeholders.
+[extend]
+useDefault = true
+
+[allowlist]
+description = "fake keys used only in tests"
+paths = ['''^tests/test_setup\.py$''']
+regexes = ['''sk-test-SECRET-123''']

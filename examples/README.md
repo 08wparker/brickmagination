@@ -33,7 +33,7 @@ Notes:
 
 The ladder above shows the same prompts at three sizes on both Gemini models, with piece count, cost and build time under each picture.
 
-The same prompt on seven models (a red fire engine, about 100 pieces, one run each, an illustration and not a ranking) is in
+The same prompt on eight models (a red fire engine, about 100 pieces, one run each, an illustration and not a ranking) is in
 [fire-engine-providers](fire-engine-providers/).
 
 More: [manuals](manuals/README.md) (every instruction booklet we can publish, with an index) and [comparisons](comparisons/README.md)

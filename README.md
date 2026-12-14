@@ -14,7 +14,7 @@ engine, which rejects invalid builds (overlaps, floating bricks, things that fal
 *Single runs, December 2026. More, with PDFs and build scripts: [examples/](examples/README.md). The small duck, 42 pieces, $0.43, is
 [in the gallery](examples/duck/) with its [instructions PDF](examples/duck/instructions.pdf).*
 
-![The same prompt, a red fire engine of about 100 pieces, on seven models](examples/comparisons/fire-engine-providers.png)
+![The same prompt, a red fire engine of about 100 pieces, on eight models](examples/comparisons/fire-engine-providers.png)
 
 *One run per model, so an illustration and not a ranking. Costs are list-price estimates.*
 
@@ -212,7 +212,7 @@ The booklet (LPub3D renders) is separate. Before renders were batched the 400-pi
 minute (a later figure not stored in any run folder). The 1,053-piece galleon's booklet, made after batching, took 11 minutes.
 Optional review rounds (`brickmagination refine`) cost about $1.30 per build on average and gave a small visible gain.
 Costs are list-price estimates; Gemini 4 input is billed at 1.25x, which the cost cap includes but these figures mostly do not.
-The same 100-piece fire engine prompt on seven models cost $0.29 to $1.26 (one model has no list price) and took 2 to 17 minutes.
+The same 100-piece fire engine prompt on eight models cost $0.29 to $1.26 (one model has no list price) and took 2 to 17 minutes.
 That is one run each, so it is an illustration, not a ranking: [examples/fire-engine-providers](examples/fire-engine-providers/).
 Full tables, caps and advice for each size: [docs/costs.md](docs/costs.md).
 

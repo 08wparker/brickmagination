@@ -9,7 +9,7 @@ Costs are list-price estimates from token counts (Gemini input without the 1.25x
 Files named `<subject>-<pieces>-<model>.pdf` are in this folder. Rows that link to `../<example>/instructions.pdf` are the same
 booklets that sit beside their `build.py` and `model.mpd` in the example folder, so they are not stored twice.
 
-The seven fire-engine booklets are the same prompt on seven models; see [../fire-engine-providers](../fire-engine-providers/README.md).
+The eight fire-engine booklets are the same prompt on eight models; see [../fire-engine-providers](../fire-engine-providers/README.md).
 The pictures on all the sheets are in [../comparisons](../comparisons/README.md).
 
 | picture | subject | prompt | model | pieces | pages | est. cost | build time | file | size |
@@ -38,6 +38,7 @@ The pictures on all the sheets are in [../comparisons](../comparisons/README.md)
 | <img src="thumbs/fire-engine-108-gemini-4-neon.png" width="80"> | Red fire engine, 100 | a red fire engine with a grey extending ladder, black wheels and a white stripe, about... | gemini-4-neon | 108 | 23 | $0.74 | 6.8 min | [fire-engine-108-gemini-4-neon.pdf](fire-engine-108-gemini-4-neon.pdf) | 2.5 MB |
 | <img src="thumbs/fire-engine-100-gpt-6.1-sol.png" width="80"> | Red fire engine, 100 | a red fire engine with a grey extending ladder, black wheels and a white stripe, about... | gpt-6.1-sol | 100 | 19 | $0.29 | 3.6 min | [fire-engine-100-gpt-6.1-sol.pdf](fire-engine-100-gpt-6.1-sol.pdf) | 2.1 MB |
 | <img src="thumbs/fire-engine-100-gpt-6.2-astra.png" width="80"> | Red fire engine, 100 | a red fire engine with a grey extending ladder, black wheels and a white stripe, about... | gpt-6.2-astra | 100 | 24 | $0.62 | 2.1 min | [fire-engine-100-gpt-6.2-astra.pdf](fire-engine-100-gpt-6.2-astra.pdf) | 2.6 MB |
+| <img src="thumbs/fire-engine-99-gpt-6.3-astra.png" width="80"> | Red fire engine, 100 | a red fire engine with a grey extending ladder, black wheels and a white stripe, about... | gpt-6.3-astra | 99 | 22 | $0.55 | 2.0 min | [fire-engine-99-gpt-6.3-astra.pdf](fire-engine-99-gpt-6.3-astra.pdf) | 2.4 MB |
 | <img src="thumbs/cottage-39-hand-made.png" width="80"> | Cottage (hand-made sample) (pieces counted from the .mpd; no model run) | hand-made sample model (no model run) | hand-made sample | 39 | 11 | not recorded | not recorded | [cottage-39-hand-made.pdf](cottage-39-hand-made.pdf) | 1.2 MB |
 | <img src="thumbs/bridge-7-hand-made.png" width="80"> | Bridge (hand-made sample) (pieces counted from the .mpd; no model run) | hand-made sample model (no model run) | hand-made sample | 7 | 6 | not recorded | not recorded | [bridge-7-hand-made.pdf](bridge-7-hand-made.pdf) | 0.5 MB |
 | | Galleon, 1,000 (full booklet) | a pirate galleon with no sails, about 1,000 pieces | gemini-4-neon | 1053 | 161 | $11.28 | 16.9 min | attached to the GitHub release | 20.0 MB |

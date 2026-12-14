@@ -5,7 +5,7 @@ Each build is a **single run**, so these show what happened once, not what to ex
 
 | sheet | what it shows |
 |---|---|
-| [fire-engine-providers.png](fire-engine-providers.png) | The same prompt (a red fire engine, about 100 pieces) on seven models, with pieces, cost and time. One model has no list price, so it shows "price n/a". |
+| [fire-engine-providers.png](fire-engine-providers.png) | The same prompt (a red fire engine, about 100 pieces) on eight models, with pieces, cost and time. One model has no list price, so it shows "price n/a". |
 | [size-ladder-labeled.png](size-ladder-labeled.png) | A pirate ship and a castle at 60, 150 and 400 pieces on gemini-4-hydrogen and gemini-4-neon, plus the 150-piece builds made by sections. "not run" marks combinations we did not try. |
 | [whole-vs-sections-150.png](whole-vs-sections-150.png) | The 150-piece ship and castle built whole, next to the same builds made by sections (`run-modules`), all on gemini-4-hydrogen. |
 | [refine-before-after-60.png](refine-before-after-60.png) | The 60-piece ship and castle before and after the review rounds (`refine`), on both Gemini models. The change is small. |

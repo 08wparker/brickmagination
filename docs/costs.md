@@ -74,9 +74,9 @@ Average **$1.30 per build** (range $0.60 to $1.80). A round is kept only if the 
 the second round of the neon castle was discarded for that reason. The scores are rough measurements, and the visible change was
 small; the gains show mostly in the tidiness and economy scores.
 
-## Same prompt, seven models
+## Same prompt, eight models
 
-Prompt: "a red fire engine with a grey extending ladder, black wheels and a white stripe, about 100 pieces". All seven builds were valid.
+Prompt: "a red fire engine with a grey extending ladder, black wheels and a white stripe, about 100 pieces". All eight builds were valid.
 This is **one run per model**, so it is an illustration, not a ranking. Another run can differ a lot. Costs are list-price estimates
 from token counts (Gemini input without the 1.25x). kimi-k3p1-pro has no list price in our table, so no cost is shown; its run was limited by a token cap instead. Pictures: [examples/fire-engine-providers](../examples/fire-engine-providers/).
 
@@ -89,8 +89,8 @@ from token counts (Gemini input without the 1.25x). kimi-k3p1-pro has no list pr
 | gemini-4-neon | 108 | 5 | $0.74 | 6.8 min | 23 |
 | gpt-6.1-sol | 100 | 11 | $0.29 | 3.6 min | 19 |
 | gpt-6.2-astra | 100 | 8 | $0.62 | 2.1 min | 24 |
+| gpt-6.3-astra | 99 | 6 | $0.55 | 2.0 min | 22 |
 
-Note: gpt-6.3-astra was run once on a different 100-piece character figure (not published) with the same settings: valid, 100 parts, 13 turns, about $1.43 at list price (148,701 input / 5,931 output tokens, cache discounts not counted), 3.0 min build; not directly comparable with the rows above.
 
 ## Default caps and what to set
 

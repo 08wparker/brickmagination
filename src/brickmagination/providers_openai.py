@@ -3,7 +3,8 @@
 Shapes follow developers.openai.com (Chat Completions: function tools, tool messages, image_url parts, usage,
 finish_reason), checked 2026-12-12. Not run against a live endpoint: unit-tested with a fake transport only.
 
-Chat Completions is used, not the Responses API, because it is the one shape local servers and routers implement.
+Chat Completions is used for OpenAI's own models and for every compatible server, because it is the one shape local servers
+and routers implement; the GPT-6 models, whose tool calling needs the Responses API, use providers_openai_responses.
 Neutral stop reasons returned in Turn.stop_reason: "STOP" (stop, tool_calls, function_call), "MAX_TOKENS" (length),
 "SAFETY" (content_filter), else the upper-cased value.
 """
@@ -13,7 +14,7 @@ from __future__ import annotations
 import base64
 import json
 
-from .providers import (EMPTY_NOTE, PROVIDERS, ApiKeyError, ProviderError, ToolCall, Turn, check_base_url, load_endpoint,
+from .providers import (EMPTY_NOTE, PROVIDERS, ApiKeyError, ProviderError, ToolCall, Turn, call_id, check_base_url, load_endpoint,
                         missing_key_message, redact, rejected_key_message)
 from .providers_http import Transport, post_json
 
@@ -72,7 +73,7 @@ class OpenAI:
                 raw = turn.raw if isinstance(turn.raw, dict) else {}  # another provider's turn has no OpenAI-shaped raw
                 msg: dict = {"role": "assistant", "content": raw.get("content") or turn.text or None}
                 raw_calls = raw.get("tool_calls") or [
-                    {"id": c.id, "function": {"name": c.name, "arguments": json.dumps(c.args)}} for c in turn.calls]
+                    {"id": call_id(c, i), "function": {"name": c.name, "arguments": json.dumps(c.args)}} for i, c in enumerate(turn.calls)]
                 if raw_calls:
                     msg["tool_calls"] = [{"id": c["id"], "type": "function",
                                           "function": {"name": c["function"]["name"],
@@ -83,8 +84,8 @@ class OpenAI:
                 out.append(msg)
             else:  # tool results: a tool message per call, then one user message carrying every image
                 extra: list[dict] = []
-                for call, text, images in m["results"]:
-                    out.append({"role": "tool", "tool_call_id": call.id, "content": text})
+                for i, (call, text, images) in enumerate(m["results"]):
+                    out.append({"role": "tool", "tool_call_id": call_id(call, i), "content": text})
                     if images:
                         extra += [{"type": "text", "text": f"(image from {call.name})"}, *(_image_part(*i) for i in images)]
                 if extra:  # tool messages are text; the images go in a user message right after them
@@ -123,7 +124,8 @@ class OpenAI:
 
 
 class OpenAICompatible(OpenAI):
-    """Any server that speaks Chat Completions at OPENAI_BASE_URL (a local server, a router). The key is optional."""
+    """Any server that speaks Chat Completions at OPENAI_COMPATIBLE_BASE_URL (a local server, a router). The key
+    (OPENAI_COMPATIBLE_API_KEY) is optional; the OpenAI key and URL are never used."""
     provider = "openai-compatible"
     default_base_url = ""
     token_param = "max_tokens"  # the older name, which local servers and routers implement

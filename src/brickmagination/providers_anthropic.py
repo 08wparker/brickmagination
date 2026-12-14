@@ -11,7 +11,7 @@ from __future__ import annotations
 
 import base64
 
-from .providers import (EMPTY_NOTE, PROVIDERS, ApiKeyError, ProviderError, ToolCall, Turn, check_base_url, load_endpoint,
+from .providers import (EMPTY_NOTE, PROVIDERS, ApiKeyError, ProviderError, ToolCall, Turn, call_id, check_base_url, load_endpoint,
                         missing_key_message, redact, rejected_key_message)
 from .providers_http import Transport, post_json
 
@@ -41,11 +41,14 @@ class Anthropic:
 
     # -- message conversion -------------------------------------------------
     @staticmethod
-    def _assistant_blocks(raw: list) -> list[dict]:
+    def _assistant_blocks(turn) -> list[dict]:
         """Rebuild the reply's blocks for the next request: thinking blocks verbatim (their signature must survive),
         text and tool_use trimmed to the request fields. A reply with nothing but thinking (cut off) becomes a short note."""
+        raw = turn.raw if isinstance(turn.raw, list) else []  # another provider's turn has a different shape
         out, thinking = [], []
-        for b in raw or []:
+        for b in raw:
+            if not isinstance(b, dict):
+                continue
             t = b.get("type")
             if t in ("thinking", "redacted_thinking"):
                 thinking.append(b)
@@ -53,8 +56,10 @@ class Anthropic:
                 out.append({"type": "text", "text": b["text"]})
             elif t == "tool_use":
                 out.append({"type": "tool_use", "id": b["id"], "name": b["name"], "input": b.get("input") or {}})
-        if not out:
-            return [{"type": "text", "text": EMPTY_NOTE}]  # a truncated thinking block is not sent back
+        if not out or (turn.calls and not any(b["type"] == "tool_use" for b in out)):  # foreign or cut off: rebuild from the text and calls, else a short note
+            out = ([{"type": "text", "text": turn.text}] if turn.text else []) + [
+                {"type": "tool_use", "id": call_id(c, i), "name": c.name, "input": c.args} for i, c in enumerate(turn.calls)]
+            return out or [{"type": "text", "text": EMPTY_NOTE}]  # a truncated thinking block is not sent back
         return thinking + out
 
     def _messages(self, messages: list[dict]) -> list[dict]:
@@ -68,14 +73,14 @@ class Anthropic:
                     parts = [{"type": "text", "text": "(empty message)"}]
                 out.append({"role": "user", "content": parts})
             elif m["role"] == "assistant":
-                out.append({"role": "assistant", "content": self._assistant_blocks(m["turn"].raw)})
+                out.append({"role": "assistant", "content": self._assistant_blocks(m["turn"])})
             else:  # tool results: one user message, every tool_result block, each holding its own text and images
                 blocks = []
-                for call, text, images in m["results"]:
+                for i, (call, text, images) in enumerate(m["results"]):
                     # an empty text block is rejected: with images and no text, send the images alone
                     content = ([{"type": "text", "text": text}] if text else []) + [_image(*i) for i in images] \
                         if images else (text or "(no output)")
-                    blocks.append({"type": "tool_result", "tool_use_id": call.id, "content": content})
+                    blocks.append({"type": "tool_result", "tool_use_id": call_id(call, i), "content": content})
                 out.append({"role": "user", "content": blocks})
         return out
 

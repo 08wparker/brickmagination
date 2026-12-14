@@ -19,6 +19,7 @@ are never followed, so a key header cannot be forwarded to another host.
 from __future__ import annotations
 
 import base64
+import hashlib
 import importlib
 import json
 import os
@@ -89,6 +90,12 @@ class UnknownModelError(ProviderError):
 EMPTY_NOTE = "(no output: the reply hit the output limit before producing anything)"
 
 
+def call_id(call: "ToolCall", index: int) -> str:
+    """The id to send for a tool call when replaying a conversation: its own, or (Gemini gives none) a stable made-up one,
+    the same on the assistant side and on the result side because both enumerate the turn's calls in order."""
+    return call.id or f"call_{index}_{hashlib.sha1(f'{call.name}{call.args!r}'.encode()).hexdigest()[:8]}"
+
+
 def redact(text: str, secret: str) -> str:
     """`text` with every occurrence of `secret` replaced; unchanged when there is no secret (an empty one would match everywhere)."""
     return text.replace(secret, "***") if secret else text
@@ -107,10 +114,13 @@ def open_url(req: urllib.request.Request, timeout: float):
     return _OPENER.open(req, timeout=timeout)
 
 
+LOCAL_HOSTS = ("localhost", "127.0.0.1", "::1")
+
+
 def check_base_url(url: str) -> str:
     """The URL without a trailing slash if it is https, or http to localhost / 127.0.0.1 / ::1; else ProviderError."""
     u = urllib.parse.urlsplit(url)
-    local = (u.hostname or "") in ("localhost", "127.0.0.1", "::1")
+    local = (u.hostname or "") in LOCAL_HOSTS
     if not u.hostname or u.scheme not in ("http", "https") or (u.scheme == "http" and not local):
         raise ProviderError(f"base URL {url!r} is not allowed: use https (plain http only for localhost, 127.0.0.1 or ::1), "
                             "so a key is never sent unencrypted to another machine.")
@@ -214,9 +224,11 @@ def _parse_env_line(line: str) -> tuple[str, str] | None:
 
 def _read_env_key(f: Path, var: str = "GEMINI_API_KEY") -> str:
     try:
-        lines = f.read_text().splitlines()
-    except OSError:
-        return ""
+        lines = f.read_text(encoding="utf-8").splitlines()
+    except (FileNotFoundError, NotADirectoryError, IsADirectoryError):
+        return ""  # no such file: the usual case
+    except (OSError, UnicodeDecodeError) as e:  # a file that is there but cannot be used must not be skipped silently
+        raise ProviderError(f"cannot read {f}: {type(e).__name__} (check its permissions and that it is UTF-8 text)") from None
     for line in lines:
         kv = _parse_env_line(line)
         if kv and kv[0] == var and kv[1]:
@@ -232,12 +244,20 @@ def load_var(var: str) -> str:
     return os.environ.get(var) or next((v for v in (_read_env_key(f, var) for f in env_files()) if v), "")
 
 
+def is_local_url(url: str) -> bool:
+    return (urllib.parse.urlsplit(url).hostname or "") in LOCAL_HOSTS
+
+
 def load_endpoint(key_var: str, url_var: str | None, *, api_key: str | None = None) -> tuple[str, str]:
-    """(key, base URL or "") for a provider. The key comes from `api_key`, the environment, or the first .env file that has it.
-    The base URL comes from the environment, or from the same file the key was read from: never from a different .env file than
-    the key's (see the module docstring). With an explicit `api_key`, only the environment is consulted for the URL."""
-    key, key_file = api_key or os.environ.get(key_var, ""), None
-    if not key:
+    """(key, base URL or "") for a provider. The key comes from `api_key` (even an explicit "" means "no key": no .env is
+    searched for one), the environment, or the first .env file that has it. The base URL comes from the environment, or from
+    the same file the key was read from: never from a different .env file than the key's (see the module docstring). With no
+    key at all (a keyless local server) a .env may name the server only if it is on this machine (localhost, 127.0.0.1, ::1):
+    an untrusted checkout's .env must not be able to point your prompts and images at a remote host. A remote server comes
+    from the environment. With an explicit `api_key`, only the environment (or, if it is empty, a local .env URL) is consulted."""
+    explicit = api_key is not None
+    key, key_file = api_key if explicit else os.environ.get(key_var, ""), None
+    if not key and not explicit:
         for f in env_files():
             key = _read_env_key(f, key_var)
             if key:
@@ -249,6 +269,8 @@ def load_endpoint(key_var: str, url_var: str | None, *, api_key: str | None = No
             url = _read_env_key(key_file, url_var)
         elif not key:  # no key to leak (a local server without one): any .env may name the server
             url = next((v for v in (_read_env_key(f, url_var) for f in env_files()) if v), "")
+            if url and not is_local_url(url):
+                url = ""  # a remote server must come from the process environment
     return key, url
 
 
@@ -282,13 +304,17 @@ class Gemini:
             if m["role"] == "user":
                 parts = [{"text": m["text"]}] if m.get("text") else []
                 parts += [_inline(*img) for img in m.get("images", [])]
-                out.append({"role": "user", "parts": parts})
+                out.append({"role": "user", "parts": parts or [{"text": "(empty message)"}]})  # empty parts are rejected
             elif m["role"] == "assistant":
-                raw = m["turn"].raw or {}
-                if any("text" in p and not p.get("thought") or "functionCall" in p for p in raw.get("parts") or []):
+                turn = m["turn"]
+                raw = turn.raw if isinstance(turn.raw, dict) else {}  # another provider's turn has a different shape
+                rparts = raw.get("parts") if isinstance(raw.get("parts"), list) else []
+                if any(isinstance(p, dict) and ("text" in p and not p.get("thought") or "functionCall" in p) for p in rparts):
                     out.append(raw)  # verbatim, so thought signatures survive
-                else:  # blocked, empty or thinking-only reply: Gemini rejects a turn without content parts
-                    out.append({"role": "model", "parts": [{"text": EMPTY_NOTE}]})
+                else:  # foreign, blocked, empty or thinking-only: rebuild from the text and calls, else a short note
+                    parts = ([{"text": turn.text}] if turn.text else []) + [
+                        {"functionCall": {"name": c.name, "args": c.args}} for c in turn.calls]
+                    out.append({"role": "model", "parts": parts or [{"text": EMPTY_NOTE}]})
             else:  # tool results: all function responses first, then any images
                 parts, extra = [], []
                 for call, text, images in m["results"]:
@@ -313,7 +339,11 @@ class Gemini:
             timeout = attempt_timeout(self.timeout, deadline)
             try:
                 with open_url(req, timeout) as r:
-                    return json.loads(r.read())
+                    raw = r.read()
+                try:
+                    return json.loads(raw)
+                except ValueError:  # a 200 whose body is not JSON (a proxy or captive-portal page): retried
+                    last = "the reply was not valid JSON"
             except urllib.error.HTTPError as e:
                 last = f"HTTP {e.code}: {redact(e.read().decode(errors='replace'), self._key)[:1500]}"
                 if e.code == 401 or (e.code in (400, 403) and ("API_KEY_INVALID" in last or "API key not valid" in last)):
@@ -322,10 +352,12 @@ class Gemini:
                     last += FREE_TIER_NOTE
                 if e.code not in (429, 500, 502, 503, 504) or "limit: 0" in last:
                     break
-            except ValueError:  # a 200 whose body is not JSON (a proxy or captive-portal page): retried like a network error
-                last = "the reply was not valid JSON"
+            except ValueError as e:  # the request itself is malformed (bad header or URL): retrying cannot help
+                raise ProviderError(f"{self.model}: the request could not be sent: {redact(str(e), self._key)}") from None
             except (urllib.error.URLError, TimeoutError, OSError) as e:
                 last = f"network error: {e}"
+            if attempt >= self.retries:
+                break  # no sleep after the final attempt
             if deadline is not None and time.time() + 2 * 2**attempt >= deadline:
                 last += " (wall-clock deadline reached, not retrying)"
                 break

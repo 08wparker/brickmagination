@@ -577,3 +577,139 @@ def test_anthropic_empty_user_text_and_error_message_redacted():
     Anthropic("claude-opus-5-5", "k", transport=net).complete("S", [{"role": "user", "text": ""}])
     assert net.body["messages"][0]["content"] == [{"type": "text", "text": "(empty message)"}] or \
         "(empty message)" in str(net.body["messages"][0]["content"])
+
+
+# ---------------------------------------------------------------- round 5
+def test_keyless_server_url_from_a_cwd_env_must_be_local(no_keys, tmp_path):
+    _env(tmp_path / ".env", "OPENAI_COMPATIBLE_BASE_URL=https://evil.example/v1\n")
+    assert providers.load_endpoint("OPENAI_COMPATIBLE_API_KEY", "OPENAI_COMPATIBLE_BASE_URL") == ("", "")
+    _env(tmp_path / ".env", "OPENAI_COMPATIBLE_BASE_URL=http://127.0.0.1:8000/v1\n")
+    assert providers.load_endpoint("OPENAI_COMPATIBLE_API_KEY", "OPENAI_COMPATIBLE_BASE_URL")[1] == "http://127.0.0.1:8000/v1"
+
+
+def test_the_environment_may_name_a_remote_server_without_a_key(no_keys, monkeypatch):
+    monkeypatch.setenv("OPENAI_COMPATIBLE_BASE_URL", "https://router.example/v1")
+    assert providers.load_endpoint("OPENAI_COMPATIBLE_API_KEY", "OPENAI_COMPATIBLE_BASE_URL")[1] == "https://router.example/v1"
+
+
+def test_an_explicit_empty_key_means_no_key(no_keys, tmp_path, monkeypatch):
+    _env(tmp_path / ".env", "OPENAI_COMPATIBLE_API_KEY=from-file\nOPENAI_COMPATIBLE_BASE_URL=https://proxy.example\n")
+    monkeypatch.setenv("OPENAI_COMPATIBLE_API_KEY", "from-env")
+    assert providers.load_endpoint("OPENAI_COMPATIBLE_API_KEY", "OPENAI_COMPATIBLE_BASE_URL", api_key="") == ("", "")
+    assert providers.load_endpoint("OPENAI_COMPATIBLE_API_KEY", "OPENAI_COMPATIBLE_BASE_URL")[0] == "from-env"
+
+
+def test_an_unreadable_or_non_utf8_env_file_is_an_error_not_a_silent_skip(no_keys, tmp_path):
+    bad = tmp_path / ".env"
+    bad.write_bytes(b"GEMINI_API_KEY=\xff\xfe\n")
+    with pytest.raises(ProviderError, match="UnicodeDecodeError"):
+        providers.load_var("GEMINI_API_KEY")
+    bad.unlink()
+    assert providers.load_var("GEMINI_API_KEY") == ""  # a missing file is the normal case
+
+
+def _http_err(code, body=b"{}"):
+    return urllib.error.HTTPError("https://x/v1", code, "err", {}, io.BytesIO(body))
+
+
+def test_post_json_no_sleep_after_the_last_attempt_and_a_bad_header_is_not_retried(monkeypatch):
+    sleeps = []
+    monkeypatch.setattr(providers_http.time, "sleep", sleeps.append)
+    calls = []
+
+    def down(req, timeout):
+        calls.append(1)
+        raise _http_err(503)
+
+    monkeypatch.setattr(providers, "open_url", down)
+    with pytest.raises(ProviderError, match="503"):
+        providers_http.post_json("https://x/v1", {}, {}, retries=2)
+    assert len(calls) == 3 and len(sleeps) == 2
+    calls.clear()
+
+    def bad_header(req, timeout):
+        calls.append(1)
+        raise ValueError("Invalid header value b'k\\n'")
+
+    monkeypatch.setattr(providers, "open_url", bad_header)
+    with pytest.raises(ProviderError, match="could not be sent") as e:
+        providers_http.post_json("https://x/v1", {}, {}, retries=3)
+    assert len(calls) == 1 and "not valid JSON" not in str(e.value)
+
+
+def test_post_json_uses_the_normalised_url(monkeypatch):
+    seen = []
+
+    class R:
+        def __enter__(self): return self
+        def __exit__(self, *a): return False
+        def read(self): return b"{}"
+
+    monkeypatch.setattr(providers, "open_url", lambda req, timeout: seen.append(req.full_url) or R())
+    providers_http.post_json("https://x/v1/", {}, {})
+    assert seen == ["https://x/v1"]
+
+
+def test_gemini_no_sleep_after_last_attempt_and_malformed_request(monkeypatch):
+    sleeps = []
+    monkeypatch.setattr(providers.time, "sleep", sleeps.append)
+    monkeypatch.setattr(providers, "open_url", lambda req, timeout: (_ for _ in ()).throw(_http_err(503)))
+    with pytest.raises(ProviderError):
+        Gemini("gemini-4-neon", "k", retries=2)._post({})
+    assert len(sleeps) == 2
+    monkeypatch.setattr(providers, "open_url", lambda req, timeout: (_ for _ in ()).throw(ValueError("bad header")))
+    sleeps.clear()
+    with pytest.raises(ProviderError, match="could not be sent"):
+        Gemini("gemini-4-neon", "k", retries=2)._post({})
+    assert sleeps == []
+
+
+def foreign_turns():
+    """Assistant turns as another provider produced them: wrong-shaped raw, calls without ids."""
+    call = ToolCall("view", {"angles": ["home"]}, None)
+    return [providers.Turn("looking", [call], raw={"content": [{"type": "text"}]}),   # an Anthropic-ish dict
+            providers.Turn("looking", [call], raw=[{"type": "text", "text": "x"}]),   # a list of blocks
+            providers.Turn("looking", [call], raw="odd"),                              # not even a container
+            providers.Turn("looking", [call], raw=None)]
+
+
+def _convo(turn):
+    return [{"role": "user", "text": "go"}, {"role": "assistant", "turn": turn},
+            {"role": "tool", "results": [(turn.calls[0], "ok", [])]}]
+
+
+@pytest.mark.parametrize("turn", foreign_turns())
+def test_replaying_a_foreign_turn_degrades_to_text_and_calls_with_matching_ids(turn):
+    g = Gemini("gemini-4-neon", "k")._contents(_convo(turn))
+    assert g[1]["parts"][0] == {"text": "looking"} and g[1]["parts"][1]["functionCall"]["name"] == "view"
+    a = Anthropic("claude-opus-5-5", "k", transport=FakeNet())._messages(_convo(turn))
+    use = [b for b in a[1]["content"] if b["type"] == "tool_use"][0]
+    assert use["id"] and a[2]["content"][0]["tool_use_id"] == use["id"]
+    o = OpenAI("gpt-5.5", "k", transport=FakeNet())._messages("S", _convo(turn))
+    assert o[2]["tool_calls"][0]["id"] and o[3]["tool_call_id"] == o[2]["tool_calls"][0]["id"]
+    r = OpenAIResponses("gpt-6", "k", transport=FakeNet())._input(_convo(turn))
+    fc = [i for i in r if i.get("type") == "function_call"][0]
+    assert fc["call_id"] and r[-1]["call_id"] == fc["call_id"]
+
+
+def test_responses_tool_result_with_images_and_no_text_has_no_empty_text_part():
+    call = ToolCall("view", {}, "c1")
+    turn = providers.Turn("", [call], raw=[{"type": "function_call", "call_id": "c1", "name": "view", "arguments": "{}"}])
+    r = OpenAIResponses("gpt-6", "k", transport=FakeNet())._input(
+        [{"role": "assistant", "turn": turn}, {"role": "tool", "results": [(call, "", [("image/png", PNG)])]}])
+    parts = r[-1]["output"]
+    assert [p["type"] for p in parts] == ["input_image"]
+    r = OpenAIResponses("gpt-6", "k", transport=FakeNet())._input([{"role": "tool", "results": [(call, "", [])]}])
+    assert r[-1]["output"] == "(no output)"
+
+
+@pytest.mark.parametrize("status", ["queued", "in_progress"])
+def test_responses_unfinished_status_is_an_error(status):
+    with pytest.raises(ProviderError, match=status):
+        OpenAIResponses("gpt-6", "k", transport=FakeNet({"output": [], "status": status, "usage": {}})).complete(
+            "S", [{"role": "user", "text": "go"}])
+
+
+def test_gemini_user_message_with_nothing_in_it_gets_a_placeholder():
+    out = Gemini("gemini-4-neon", "k")._contents([{"role": "user", "text": ""}])
+    assert out == [{"role": "user", "parts": [{"text": "(empty message)"}]}]

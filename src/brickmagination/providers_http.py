@@ -26,24 +26,33 @@ def post_json(url: str, headers: dict, body: dict, *, timeout: float = 900, retr
     ApiKeyError(auth_message). Transient errors (429, 5xx, 529, network, a reply that is not JSON) are retried with backoff;
     with a deadline (time.time() value) each attempt's timeout is capped to the time left and no retry starts past it. Other
     4xx errors (and any redirect) fail at once."""
-    check_base_url(url)
-    req = urllib.request.Request(url, data=json.dumps(body).encode(), headers={"Content-Type": "application/json", **headers})
+    url = check_base_url(url)
+    try:
+        req = urllib.request.Request(url, data=json.dumps(body).encode(), headers={"Content-Type": "application/json", **headers})
+    except ValueError as e:
+        raise ProviderError(f"{label}: the request could not be built: {redact(str(e), secret)}") from None
     last = ""
     for attempt in range(retries + 1):
         t = attempt_timeout(timeout, deadline)
         try:
             with providers.open_url(req, t) as r:
-                return json.loads(r.read())
+                raw = r.read()
+            try:
+                return json.loads(raw)
+            except ValueError:  # a 200 whose body is not JSON (a proxy or captive-portal page): retried
+                last = "the reply was not valid JSON"
         except urllib.error.HTTPError as e:
             last = f"HTTP {e.code}: {redact(e.read().decode(errors='replace'), secret)[:1500]}"
             if e.code == 401 or (e.code == 403 and any(k in last for k in KEY_REJECTED)):
                 raise ApiKeyError(auth_message or "the API key was rejected") from None
             if e.code not in TRANSIENT:
                 break
-        except ValueError:  # a 200 whose body is not JSON (a proxy or captive-portal page)
-            last = "the reply was not valid JSON"
+        except ValueError as e:  # the request itself is malformed (bad header value): retrying cannot help
+            raise ProviderError(f"{label}: the request could not be sent: {redact(str(e), secret)}") from None
         except (urllib.error.URLError, TimeoutError, OSError) as e:
             last = f"network error: {e}"
+        if attempt >= retries:
+            break  # no sleep after the final attempt
         if deadline is not None and time.time() + 2 * 2**attempt >= deadline:
             last += " (wall-clock deadline reached, not retrying)"
             break

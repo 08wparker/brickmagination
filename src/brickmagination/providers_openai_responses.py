@@ -2,14 +2,17 @@
 
 Shapes follow developers.openai.com (function tools, function_call / function_call_output items, input_image parts, reasoning
 items with encrypted content for stateless replay, usage, incomplete_details), checked 2026-12-12.
-Neutral stop reasons returned in Turn.stop_reason: "STOP", "MAX_TOKENS" (incomplete: max_output_tokens), "SAFETY".
+Neutral stop reasons returned in Turn.stop_reason: "STOP", "MAX_TOKENS" (incomplete: max_output_tokens), "SAFETY". A response
+that is failed, cancelled, queued or in progress raises ProviderError (it is not a finished reply). Same variables and base-URL
+rule as the Chat Completions adapter (OPENAI_API_KEY, OPENAI_BASE_URL; see providers.py).
 """
 
 from __future__ import annotations
 
 import base64
+import json
 
-from .providers import (EMPTY_NOTE, PROVIDERS, ApiKeyError, ProviderError, ToolCall, Turn, check_base_url, load_endpoint,
+from .providers import (EMPTY_NOTE, PROVIDERS, ApiKeyError, ProviderError, ToolCall, Turn, call_id, check_base_url, load_endpoint,
                         missing_key_message, redact, rejected_key_message)
 from .providers_http import Transport, post_json
 from .providers_openai import DEFAULT_BASE_URL, JSON_NOTE, parse_arguments
@@ -37,11 +40,16 @@ class OpenAIResponses:
         self._post = transport or post_json
 
     @staticmethod
-    def _replay(raw: list) -> list:
-        """The reply's output items for the next request; a cut-off reply with no message or call becomes a short note."""
-        if not any(i.get("type") in ("message", "function_call") for i in raw or []):
-            return [{"role": "assistant", "content": EMPTY_NOTE}]
-        return list(raw)
+    def _replay(turn) -> list:
+        """The reply's output items for the next request. A turn from another provider is rebuilt from its text and calls; a
+        cut-off reply with nothing in it becomes a short note."""
+        raw = turn.raw if isinstance(turn.raw, list) else []
+        if any(isinstance(i, dict) and i.get("type") in ("message", "function_call") for i in raw):
+            return [i for i in raw if isinstance(i, dict)]
+        out = [{"role": "assistant", "content": turn.text}] if turn.text else []
+        out += [{"type": "function_call", "call_id": call_id(c, i), "name": c.name, "arguments": json.dumps(c.args)}
+                for i, c in enumerate(turn.calls)]
+        return out or [{"role": "assistant", "content": EMPTY_NOTE}]
 
     @staticmethod
     def _img(mime: str, data: bytes) -> dict:
@@ -53,14 +61,14 @@ class OpenAIResponses:
             if m["role"] == "user":
                 parts = ([{"type": "input_text", "text": m["text"]}] if m.get("text") else [])
                 parts += [self._img(*i) for i in m.get("images", [])]
-                out.append({"role": "user", "content": parts})
+                out.append({"role": "user", "content": parts or [{"type": "input_text", "text": "(empty message)"}]})
             elif m["role"] == "assistant":
-                out += self._replay(m["turn"].raw)
+                out += self._replay(m["turn"])
             else:
-                for call, text, images in m["results"]:
-                    output = ([{"type": "input_text", "text": text}, *(self._img(*i) for i in images)]
-                              if images else text)
-                    out.append({"type": "function_call_output", "call_id": call.id, "output": output})
+                for n, (call, text, images) in enumerate(m["results"]):
+                    output = ([*([{"type": "input_text", "text": text}] if text else []), *(self._img(*i) for i in images)]
+                              if images else (text or "(no output)"))  # an empty input_text part is rejected
+                    out.append({"type": "function_call_output", "call_id": call_id(call, n), "output": output})
         return out
 
     def complete(self, system, messages, tools=None, *, max_output_tokens=16384, json_output=False,
@@ -80,8 +88,8 @@ class OpenAIResponses:
                           auth_message=rejected_key_message(self.info))
         if data.get("error"):
             raise ProviderError(f"{self.model}: {redact(str(data['error']), self._key)[:1500]}")
-        if data.get("status") in ("failed", "cancelled"):
-            raise ProviderError(f"{self.model}: the response {data['status']} without an error message")
+        if data.get("status") in ("failed", "cancelled", "queued", "in_progress"):  # not a finished reply
+            raise ProviderError(f"{self.model}: the response is {data['status']}, not completed")
         output = data.get("output") or []
         text, calls = [], []
         for item in output:

@@ -195,7 +195,7 @@ def _main(argv: list[str] | None = None) -> int:
         return 0 if r["valid"] else 1
     folder = Path(a.out) / f"{datetime.now():%Y%m%d-%H%M%S}-compare-{slugify(a.prompt or 'image')}"
     results = []
-    for model in a.models.split(","):
+    for model in [m.strip() for m in a.models.split(",") if m.strip()]:
         d = folder / safe_model(model)
         r = run_build(a.prompt, model, run_dir=d, **kw)
         r["_dir"] = safe_model(model)

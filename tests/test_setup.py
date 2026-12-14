@@ -122,3 +122,14 @@ def test_cli_shows_a_short_message_when_the_script_check_cannot_start(monkeypatc
     monkeypatch.setattr(cli, "_main", boom)
     assert cli.main(["build", "x"]) == 2
     assert "could not start" in capsys.readouterr().err
+
+
+def test_doctor_checks_the_script_check_tables(monkeypatch):
+    from brickmagination import guard
+
+    assert doctor.check_script_check().ok
+    monkeypatch.setattr(guard, "_cache", None)
+    monkeypatch.setattr(guard, "_build_tables", lambda: guard._UNAVAILABLE)
+    monkeypatch.setattr(guard, "_last_failure", "exit code 1: boom")
+    c = doctor.check_script_check()
+    assert not c.ok and "boom" in c.detail

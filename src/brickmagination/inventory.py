@@ -18,6 +18,7 @@ import sys
 import time
 import urllib.error
 import urllib.request
+from email.utils import parsedate_to_datetime
 from collections import Counter, defaultdict
 from dataclasses import dataclass, field
 from datetime import date
@@ -153,19 +154,34 @@ def normalise_set_num(s: str) -> str:
     return s if "-" in s else s + "-1"
 
 
+def retry_after_seconds(value: str | None, default: float = 5.0, now: float | None = None) -> float:
+    """Seconds to wait from a Retry-After header: a number of seconds or an HTTP date; anything else gives `default`."""
+    try:
+        return max(0.0, float(value))
+    except (TypeError, ValueError):
+        pass
+    try:
+        when = parsedate_to_datetime(value)
+        return max(0.0, when.timestamp() - (time.time() if now is None else now))
+    except (TypeError, ValueError, IndexError, OverflowError):
+        return default
+
+
 def _get(url: str, key: str, tries: int = 4) -> dict:
     host = urlparse(url)
     if host.scheme != "https" or host.hostname != "rebrickable.com":
         raise InventoryError("refusing to send the API key anywhere but https://rebrickable.com")
     req = urllib.request.Request(url, headers={"Authorization": f"key {key}", "Accept": "application/json",
                                                "User-Agent": "brickmagination"})
+    from .providers import open_url  # the opener that never follows a redirect, so the key header is never forwarded
+
     for n in range(tries):
         try:
-            with urllib.request.urlopen(req, timeout=60) as resp:
+            with open_url(req, 60) as resp:
                 return json.load(resp)
         except urllib.error.HTTPError as e:
             if e.code == 429 and n < tries - 1:  # throttled: wait as told, then try again
-                time.sleep(min(float(e.headers.get("Retry-After") or 5), 60) + 0.5)
+                time.sleep(min(retry_after_seconds(e.headers.get("Retry-After")), 60) + 0.5)
                 continue
             if e.code in (401, 403):
                 raise InventoryError(f"Rebrickable rejected the API key (HTTP {e.code}). Check {KEY_VAR}; get a free key at {KEY_URL}")

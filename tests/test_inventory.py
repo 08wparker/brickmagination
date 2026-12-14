@@ -334,3 +334,53 @@ def test_default_is_still_the_basic_palette(tmp_path):
     assert prov.seen[0][0]["text"].count(pal.summary(pal.build_palette(3))) == 1
     assert "pieces_available" not in r and "palette_file" not in r
     assert agent.cap_from_brief({"target_parts": 400}) == 460
+
+
+def test_retry_after_accepts_seconds_an_http_date_and_garbage():
+    assert inv.retry_after_seconds("7") == 7 and inv.retry_after_seconds(None) == 5 and inv.retry_after_seconds("soon") == 5
+    assert inv.retry_after_seconds("Wed, 21 Oct 2026 07:28:00 GMT", now=1792567680 - 30) == 30  # 2026-10-21 07:28:00 UTC
+    assert inv.retry_after_seconds("Wed, 21 Oct 2015 07:28:00 GMT") == 0  # a date in the past
+    assert inv.retry_after_seconds("-3") == 0
+
+
+def test_rebrickable_requests_never_follow_a_redirect(monkeypatch):
+    import http.server
+    import threading
+
+    hits = []
+
+    class Evil(http.server.BaseHTTPRequestHandler):
+        def do_GET(self):
+            hits.append(("evil", self.headers.get("Authorization")))
+            self.send_response(200)
+            self.send_header("Content-Length", "2")
+            self.end_headers()
+            self.wfile.write(b"{}")
+
+        def log_message(self, *a):
+            pass
+
+    evil = http.server.HTTPServer(("127.0.0.1", 0), Evil)
+
+    class Redirect(Evil):
+        def do_GET(self):
+            hits.append(("first", self.headers.get("Authorization")))
+            self.send_response(302)
+            self.send_header("Location", f"http://127.0.0.1:{evil.server_port}/x")
+            self.send_header("Content-Length", "0")
+            self.end_headers()
+
+    first = http.server.HTTPServer(("127.0.0.1", 0), Redirect)
+    for srv in (evil, first):
+        threading.Thread(target=srv.serve_forever, daemon=True).start()
+    real = inv.urlparse
+    # point the host check at the local server; the request itself goes through the real no-redirect opener
+    monkeypatch.setattr(inv, "urlparse", lambda u: type("U", (), {"scheme": "https", "hostname": "rebrickable.com"})())
+    try:
+        with pytest.raises(inv.InventoryError, match="HTTP 302"):
+            inv._get(f"http://127.0.0.1:{first.server_port}/api", "KEY")
+    finally:
+        first.shutdown()
+        evil.shutdown()
+        inv.urlparse = real
+    assert [h[0] for h in hits] == ["first"]  # the redirect target never saw the key

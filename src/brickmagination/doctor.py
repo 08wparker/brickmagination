@@ -37,6 +37,18 @@ def check_brickagent() -> Check:
     return Check("brickagent", True, "imports")
 
 
+def check_script_check() -> Check:
+    """Can the static script check (guard) build its module tables? Without it no model-written script is run."""
+    from . import guard
+
+    try:
+        t = guard._tables()
+    except guard.GuardUnavailable as e:
+        return Check("Script check", False, str(e), "Reinstall the package and its dependencies (`uv sync`); the detail above "
+                     "is the interpreter's own error.")
+    return Check("Script check", True, f"module tables built ({len(t.allowed)} modules allowed)")
+
+
 def check_meshes() -> Check:
     fix = "Download them once (about 1 GB): `uv run python -m bricknet fetch-meshes`. Set BRICKNET_DATA to use another folder."
     try:
@@ -106,7 +118,7 @@ def check_personal_palette() -> Check:
     return Check("Personal palette (optional)", True, f"yes: {DEFAULT_PERSONAL}, {rows} rows, {pieces} pieces; {key}")
 
 
-CHECKS = (check_python, check_brickagent, check_meshes, check_lpub3d, check_key, check_personal_palette)
+CHECKS = (check_python, check_brickagent, check_script_check, check_meshes, check_lpub3d, check_key, check_personal_palette)
 
 
 def run_doctor(out=None) -> int:

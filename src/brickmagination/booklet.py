@@ -54,6 +54,8 @@ def make_booklet(run: str | Path, title: str | None = None, reference: str | Pat
     problem = check_file(d / "build.py")  # model-written script: same static check as before any other run
     if problem:
         raise RuntimeError("instructions not made: " + problem)
+    # this one process re-runs the model's build.py and then starts LPub3D, so it gets the minimal environment plus the Qt/display
+    # variables LPub3D needs (never DYLD_*/LD_PRELOAD); see engine.TOOL_ENV
     env = scrubbed_env(for_tools=True)
     env["BRICKAGENT_SET"] = str(d / "palette.json")
     # -I: the run folder is the cwd and holds model-written files; isolated mode keeps it (and PYTHON* variables) off sys.path

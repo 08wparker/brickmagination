@@ -85,20 +85,22 @@ def stats(model) -> dict:
 # Environment variables a build subprocess may see when scrubbed. Everything else (credentials, DATABASE_URL, SSH_AUTH_SOCK,
 # PYTHONPATH/PYTHONSTARTUP, cloud profiles, ...) is dropped. HOME and XDG_* are needed because bricknet looks for its collision
 # meshes in platformdirs.user_data_dir("bricknet") unless BRICKNET_DATA says where they are.
-SAFE_ENV = frozenset({"SYSTEMROOT", "SystemRoot", "XDG_RUNTIME_DIR", "WAYLAND_DISPLAY", "PATH", "HOME", "USER", "LOGNAME", "LANG", "LANGUAGE", "TMPDIR", "TEMP", "TMP", "TZ", "SHELL",
+SAFE_ENV = frozenset({"SYSTEMROOT", "SystemRoot", "PATH", "HOME", "USER", "LOGNAME", "LANG", "LANGUAGE", "TMPDIR", "TEMP", "TMP", "TZ", "SHELL",
                       "XDG_DATA_HOME", "XDG_DATA_DIRS", "XDG_CACHE_HOME", "XDG_CONFIG_HOME",
                       "DISPLAY", "BRICKNET_DATA", "BRICKNET_CATALOG", "BRICKAGENT_SET", "LPUB3D_BIN"})
 SAFE_ENV_PREFIXES = ("LC_", "BRICKMAGINATION_")
 # Only for the booklet subprocess, which starts LPub3D (a Qt application, possibly a custom build via LPUB3D_BIN that needs its
-# libraries found). Model-script runs do not get these.
-TOOL_ENV = frozenset({"LD_LIBRARY_PATH"})
-TOOL_ENV_PREFIXES = ("QT_", "DYLD_")
+# libraries and display). That one process also re-runs the model's build.py before rendering, so these variables ARE visible to
+# the model script there; the guard's refusal to write files is what keeps LD_LIBRARY_PATH from being a way to load code.
+# DYLD_* and LD_PRELOAD (library injection) are never forwarded to anything.
+TOOL_ENV = frozenset({"LD_LIBRARY_PATH", "XDG_RUNTIME_DIR", "WAYLAND_DISPLAY"})
+TOOL_ENV_PREFIXES = ("QT_",)
 
 
 def scrubbed_env(environ=None, *, for_tools: bool = False) -> dict[str, str]:
     """The allowlisted subset of `environ` (default os.environ) for running model-written code.
 
-    for_tools=True also passes the library and Qt variables a GUI tool (LPub3D) may need."""
+    for_tools=True also passes the Qt, library-path and display variables a GUI tool (LPub3D) may need."""
     environ = os.environ if environ is None else environ
     names, prefixes = set(SAFE_ENV), SAFE_ENV_PREFIXES
     if for_tools:

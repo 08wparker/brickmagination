@@ -20,7 +20,8 @@ def run_dir(tmp_path):
 
 
 def test_booklet_runs_isolated_with_a_scrubbed_environment(run_dir, monkeypatch):
-    for k in ("GEMINI_API_KEY", "DATABASE_URL", "PYTHONPATH", "SSH_AUTH_SOCK", "QT_PLUGIN_PATH", "LPUB3D_BIN"):
+    for k in ("GEMINI_API_KEY", "DATABASE_URL", "PYTHONPATH", "SSH_AUTH_SOCK", "QT_PLUGIN_PATH", "LPUB3D_BIN",
+              "DYLD_INSERT_LIBRARIES", "LD_PRELOAD"):
         monkeypatch.setenv(k, "x")
     seen = {}
 
@@ -34,16 +35,18 @@ def test_booklet_runs_isolated_with_a_scrubbed_environment(run_dir, monkeypatch)
     assert seen["cmd"][:2] == [sys.executable, "-I"]
     env = seen["env"]
     assert not {"GEMINI_API_KEY", "DATABASE_URL", "PYTHONPATH", "SSH_AUTH_SOCK"} & set(env)
-    assert env["BRICKAGENT_SET"] == str(run_dir.resolve() / "palette.json") or env["BRICKAGENT_SET"].endswith("palette.json")
+    assert env["BRICKAGENT_SET"] == str(run_dir / "palette.json")
     assert env["LPUB3D_BIN"] == "x" and env["QT_PLUGIN_PATH"] == "x"  # a custom LPub3D keeps working
+    assert "DYLD_INSERT_LIBRARIES" not in env and "LD_PRELOAD" not in env
     assert seen["errors"] == "replace" and seen["cwd"] == run_dir.resolve()
 
 
 def test_tool_variables_are_only_for_the_booklet_process():
-    environ = {"QT_PLUGIN_PATH": "q", "DYLD_LIBRARY_PATH": "d", "LD_LIBRARY_PATH": "l", "PATH": "/bin", "API_KEY": "k"}
+    environ = {"QT_PLUGIN_PATH": "q", "DYLD_LIBRARY_PATH": "d", "LD_PRELOAD": "p", "LD_LIBRARY_PATH": "l", "PATH": "/bin",
+               "XDG_RUNTIME_DIR": "x", "WAYLAND_DISPLAY": "w", "API_KEY": "k"}
     assert scrubbed_env(environ) == {"PATH": "/bin"}
-    assert scrubbed_env(environ, for_tools=True) == {"QT_PLUGIN_PATH": "q", "DYLD_LIBRARY_PATH": "d", "LD_LIBRARY_PATH": "l",
-                                                     "PATH": "/bin"}
+    assert scrubbed_env(environ, for_tools=True) == {"QT_PLUGIN_PATH": "q", "LD_LIBRARY_PATH": "l", "PATH": "/bin",
+                                                     "XDG_RUNTIME_DIR": "x", "WAYLAND_DISPLAY": "w"}  # never DYLD_*/LD_PRELOAD
 
 
 def test_a_timeout_becomes_a_runtime_error(run_dir, monkeypatch):
@@ -70,10 +73,24 @@ def test_a_rejected_script_is_not_run(run_dir, monkeypatch):
         booklet.make_booklet(run_dir, title="t")
 
 
-def test_non_utf8_output_does_not_crash_the_real_runner(tmp_path):
+def test_non_utf8_stderr_does_not_crash_make_booklet(run_dir, monkeypatch):
+    """A real child process that writes invalid UTF-8 to stderr: make_booklet must report it, not raise UnicodeDecodeError."""
+    real_run = subprocess.run
+    code = "import sys; sys.stderr.buffer.write(b'bad \\xff\\xfe bytes\\n'); sys.exit(3)"
+
+    def run(cmd, **kw):
+        return real_run([sys.executable, "-I", "-c", code], **kw)
+
+    monkeypatch.setattr(booklet.subprocess, "run", run)
+    with pytest.raises(RuntimeError, match="instructions failed") as e:
+        booklet.make_booklet(run_dir, title="t")
+    assert "bad" in str(e.value) and "\ufffd" in str(e.value)
+
+
+def test_non_utf8_output_does_not_crash_the_engine_runner(tmp_path):
     from brickmagination.engine import run_build_script
 
     (tmp_path / "s.py").write_text("import sys\nsys.stderr.buffer.write(b'bad \\xff\\xfe bytes')\n"
                                    "from brickagent import Assembly\ndef build():\n    return Assembly('m')\n")
     r = run_build_script(tmp_path / "s.py", scrub_env=False)  # `sys` is outside the guard: trusted run
-    assert "bad" in r.stderr and "�" in r.stderr
+    assert "bad" in r.stderr and "\ufffd" in r.stderr

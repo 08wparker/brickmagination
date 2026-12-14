@@ -113,6 +113,11 @@ def test_allowed_script_passes():
     "x = fr.f_globals",
     "x = fr.f_back",
     "help()",
+    "import brickmagination.kit\nx = brickmagination.engine",
+    "from brickmagination import kit as k\nx = k",
+    "import dataclasses\nx = {'m': dataclasses}",
+    "import typing\nx = typing.contextlib",
+    "x = anything.re",
 ])
 def test_rejected(code):
     v = check_source("import brickagent\n" + code)
@@ -212,21 +217,20 @@ def test_scrubbed_run_still_finds_meshes_and_ignores_a_shadowing_module(tmp_path
 
 
 def test_a_dict_copy_or_a_random_random_is_still_fine():
-    ok = "import random\nimport collections\nd = {}\ne = d.copy()\nr = random.random()\nc = collections.abc.Mapping\n"
+    ok = ("import random\nimport collections\nimport itertools\nimport functools\nd = {}\ne = d.copy()\nr = random.random()\n"
+          "c = collections.abc.Mapping\nf = functools.reduce\nfrom brickmagination import kit\nk = kit.put\n"
+          "import brickmagination.kit\nq = brickmagination.kit.put\n")
     assert check_source("import brickagent\n" + ok) == []
 
 
-def _allowed_module_names():
-    import pkgutil
+def test_foreign_modules_are_found_from_the_live_allowed_modules():
+    from brickmagination.guard import allowed_modules, foreign_modules
 
-    import brickagent
-    from brickmagination.guard import module_allowed
-
-    names = ["math", "itertools", "functools", "random", "dataclasses", "typing", "collections", "collections.abc",
-             "brickmagination.kit", "brickagent"]
-    for m in pkgutil.walk_packages(brickagent.__path__, "brickagent."):
-        names.append(m.name)
-    return [n for n in names if module_allowed(n)]
+    assert {"operator", "sys", "types"} <= foreign_modules("typing") | foreign_modules("dataclasses")
+    assert "os" in foreign_modules("brickagent.catalog") and "np" in foreign_modules("brickmagination.kit")
+    assert foreign_modules("math") == frozenset() and foreign_modules("no.such.module") == frozenset()
+    assert {"brickagent", "brickagent.catalog", "brickmagination.kit", "collections.abc", "typing"} <= allowed_modules()
+    assert "brickagent.sys" not in allowed_modules() and "brickmagination" not in allowed_modules()
 
 
 def test_no_allowed_module_hands_out_another_module():
@@ -234,21 +238,65 @@ def test_no_allowed_module_hands_out_another_module():
     import importlib
     from types import ModuleType
 
-    from brickmagination.guard import module_allowed
+    from brickmagination.guard import allowed_modules
 
-    checked = 0
-    for name in _allowed_module_names():
-        try:
-            mod = importlib.import_module(name)
-        except ImportError:
-            continue
+    allowed, checked = allowed_modules(), 0
+    for name in sorted(allowed):
+        mod = importlib.import_module(name)
         for attr, val in vars(mod).items():
-            if not isinstance(val, ModuleType) or module_allowed(val.__name__) or attr.startswith("_"):
+            if not isinstance(val, ModuleType) or val.__name__ in allowed or attr in ("copy",):
                 continue
             checked += 1
             assert check_source(f"import {name} as m\nx = m.{attr}\n"), f"{name}.{attr} -> {val.__name__}"
             assert check_source(f"from {name} import {attr}\n"), f"from {name} import {attr}"
     assert checked > 10  # typing, dataclasses, collections, kit and brickagent's submodules re-export plenty
+
+
+def test_checking_a_script_never_imports_what_it_names(monkeypatch):
+    import importlib
+
+    from brickmagination import guard
+
+    guard._tables()  # the fixed tables are built first, here
+    monkeypatch.setattr(importlib, "import_module", lambda n, *a, **k: pytest.fail(f"imported {n}"))
+    for code in ("from brickagent import __main__", "from brickagent import export", "import brickagent.nonsense",
+                 "from brickagent.sys import x", "import evil_module", "from evil_module import y"):
+        assert check_source(code), code
+
+
+def test_a_module_is_never_a_value():
+    base = "import typing\nimport dataclasses\nimport brickagent\nfrom brickagent import catalog\n"
+    for code in ("d = dataclasses", "(d := dataclasses)", "x: int = dataclasses", "a, b = dataclasses, 1",
+                 "def f(m=dataclasses): pass", "def f(): return dataclasses", "for m in [dataclasses]: pass",
+                 "print(dataclasses)", "x = [typing]", "y = brickagent.catalog", "z = catalog", "w = (typing for _ in [1])",
+                 "with typing as m: pass", "x = lambda: dataclasses"):
+        assert check_source(base + code), code
+    # attribute access on a module is still what scripts do
+    assert check_source(base + "x = dataclasses.dataclass\ny = brickagent.catalog.load_catalog\nz = typing.Any\n") == []
+
+
+def test_precise_bare_names():
+    # a natural local variable may carry the name of something banned elsewhere
+    for ok in ("for code in [1, 2]:\n    print(code)", "stat = 3\nprint(stat)", "view = 2\nprint(view)",
+               "def f(code, write=1):\n    return code + write", "code = {c: 1 for c in range(3)}",
+               "class types:\n    pass\nx = types", "[stat for stat in range(3)]", "def view(): pass\nview()",
+               "try:\n    pass\nexcept ValueError as code:\n    print(code)"):
+        assert check_source("import brickagent\n" + ok) == [], ok
+    # but a name the script does not define, or one bound by importing the banned thing, is rejected
+    for bad in ("x = code", "write(m, 'p')", "from brickagent import write", "from brickagent import write as w",
+                "w = brickagent.write", "import brickagent as view", "x = open", "open = 1"):
+        assert check_source("import brickagent\n" + bad), bad
+
+
+def test_reasons_say_why():
+    msg = check_file_text("import brickagent\nbrickagent.write(m, 'x')\nx = gi\ny = (i for i in [1]).gi_frame\n")
+    assert "file writing" in msg and "frames and globals" in msg
+
+
+def check_file_text(src):
+    from brickmagination.guard import explain
+
+    return explain(check_source(src))
 
 
 def test_no_allowed_callable_takes_a_path_to_write_to():
@@ -270,5 +318,8 @@ def test_every_example_build_script_passes_the_guard():
     from pathlib import Path
 
     root = Path(__file__).resolve().parents[1] / "examples"
-    for f in sorted(root.glob("*/build.py")) if root.exists() else []:
+    scripts = sorted(root.glob("*/build.py"))
+    if not scripts:
+        pytest.skip("no examples/ in this slice")
+    for f in scripts:
         assert check_file(f) is None, f  # a generated join script is accepted by check_file, with its modules checked

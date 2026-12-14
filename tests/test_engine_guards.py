@@ -187,3 +187,12 @@ def test_lpub3d_renders_engine_output(tmp_path):
     subprocess.run([lpub.lpub3d_bin(), "--liblego", "-i", str(png), "-w", "800", "-h", "800", "--viewpoint", "home", str(model)],
                    capture_output=True, timeout=120, check=True)
     assert png.exists() and png.stat().st_size > 10_000
+
+
+def test_ld_library_path_drops_empty_and_relative_entries():
+    from brickmagination.engine import scrubbed_env
+
+    env = {"LD_LIBRARY_PATH": "/opt/qt/lib::lib:./x:/usr/lib", "PATH": "/bin"}
+    assert scrubbed_env(env, for_tools=True)["LD_LIBRARY_PATH"] == "/opt/qt/lib:/usr/lib"
+    assert "LD_LIBRARY_PATH" not in scrubbed_env({"LD_LIBRARY_PATH": ":rel"}, for_tools=True)
+    assert "LD_LIBRARY_PATH" not in scrubbed_env(env)  # tools only

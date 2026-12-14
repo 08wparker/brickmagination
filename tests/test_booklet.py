@@ -12,6 +12,14 @@ from brickmagination.engine import scrubbed_env
 BUILD = "from brickagent import Assembly\ndef build():\n    return Assembly('m')\n"
 
 
+@pytest.fixture(autouse=True)
+def _warm_guard_tables():
+    """These tests replace subprocess.run; build the guard's module tables (a subprocess) before they do."""
+    from brickmagination import guard
+
+    guard._tables()
+
+
 @pytest.fixture
 def run_dir(tmp_path):
     (tmp_path / "build.py").write_text(BUILD)
@@ -42,10 +50,10 @@ def test_booklet_runs_isolated_with_a_scrubbed_environment(run_dir, monkeypatch)
 
 
 def test_tool_variables_are_only_for_the_booklet_process():
-    environ = {"QT_PLUGIN_PATH": "q", "DYLD_LIBRARY_PATH": "d", "LD_PRELOAD": "p", "LD_LIBRARY_PATH": "l", "PATH": "/bin",
+    environ = {"QT_PLUGIN_PATH": "q", "DYLD_LIBRARY_PATH": "d", "LD_PRELOAD": "p", "LD_LIBRARY_PATH": "/l", "PATH": "/bin",
                "XDG_RUNTIME_DIR": "x", "WAYLAND_DISPLAY": "w", "API_KEY": "k"}
     assert scrubbed_env(environ) == {"PATH": "/bin"}
-    assert scrubbed_env(environ, for_tools=True) == {"QT_PLUGIN_PATH": "q", "LD_LIBRARY_PATH": "l", "PATH": "/bin",
+    assert scrubbed_env(environ, for_tools=True) == {"QT_PLUGIN_PATH": "q", "LD_LIBRARY_PATH": "/l", "PATH": "/bin",
                                                      "XDG_RUNTIME_DIR": "x", "WAYLAND_DISPLAY": "w"}  # never DYLD_*/LD_PRELOAD
 
 

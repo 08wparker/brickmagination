@@ -364,16 +364,55 @@ def test_a_module_that_failed_to_import_is_rejected_in_every_import_form(monkeyp
     assert check_source("from brickmagination import kit as _kit")  # a private alias is rejected like in every other import form
 
 
-def test_an_unavailable_table_build_rejects_everything_and_is_retried(monkeypatch):
+def test_an_unavailable_table_build_is_a_harness_error_and_is_retried(monkeypatch, tmp_path):
     from brickmagination import guard
+    from brickmagination.engine import run_build_script
 
     monkeypatch.setattr(guard, "_cache", None)
     monkeypatch.setattr(guard, "_build_tables", lambda: guard._UNAVAILABLE)
-    v = check_source("import math\n")
-    assert v and "could not start" in v[0]
+    script = tmp_path / "b.py"
+    script.write_text("import math\n")
+    for call in (lambda: check_source("import math\n"), lambda: check_file(script), guard.allowed_modules,
+                 lambda: guard.module_allowed("math"), lambda: guard.foreign_modules("typing"),
+                 lambda: run_build_script(script, cwd=tmp_path)):
+        with pytest.raises(guard.GuardUnavailable, match="could not start"):
+            call()
     assert guard._cache is None  # the failure was not remembered
     monkeypatch.undo()
     assert check_source("import math\n") == []  # and the next call builds the tables again
+
+
+def test_a_real_subprocess_failure_is_unavailable_not_empty_tables(monkeypatch):
+    import subprocess
+    import sys
+
+    from brickmagination import guard
+
+    real = subprocess.run
+    for snippet in ("raise SystemExit(3)",  # non-zero exit
+                    f"print({guard._TABLES_MARK!r} + '[1]'); raise SystemExit(0)",  # marker with a payload of the wrong shape
+                    f"print({guard._TABLES_MARK!r} + '{{}}')"):  # marker with missing keys
+        monkeypatch.setattr(guard.subprocess, "run", lambda cmd, **kw: real([sys.executable, "-c", snippet], **kw))
+        assert guard._build_tables() is guard._UNAVAILABLE, snippet
+
+
+def test_a_foreign_object_that_is_not_otherwise_banned_is_rejected():
+    for code in ("from brickagent.physics import cKDTree", "import brickagent\nx = brickagent.pose.Rotation",
+                 "from brickagent import pose\nx = pose.Rotation"):
+        v = check_source(code)
+        assert v and any("outside brickagent" in m or "not part of" in m for m in v), (code, v)
+    assert check_source("from brickagent.pose import Pose\n") == []
+
+
+def test_attribute_access_to_a_broken_submodule_is_rejected(monkeypatch):
+    import dataclasses
+
+    from brickmagination import guard
+
+    t = guard._tables()
+    monkeypatch.setattr(guard, "_cache", dataclasses.replace(t, broken=t.broken | {"brickagent.catalog"}))
+    assert check_source("import brickagent\nx = brickagent.catalog")
+    assert check_source("import brickagent as b\nx = b.catalog")
 
 
 def test_the_summary_states_the_module_rule():

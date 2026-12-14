@@ -21,6 +21,7 @@ import json
 import pkgutil
 import subprocess
 import sys
+import threading
 from dataclasses import dataclass
 from pathlib import Path
 from types import ModuleType
@@ -145,34 +146,49 @@ _cache: _Tables | None = None
 _UNAVAILABLE = _Tables(False, frozenset(), frozenset(), {}, {}, {}, frozenset())
 
 
+class GuardUnavailable(RuntimeError):
+    """The script check could not be set up (its module tables could not be built). This is a fault of the installation, not of
+    the script: callers must stop and report it, never show it to the model as a reason to rewrite its script."""
+
+
+_lock = threading.Lock()
+
+
 def _build_tables() -> _Tables:
-    """Compute the tables in a short-lived subprocess with the scrubbed environment, so the harness does not import pybullet and
-    scipy just to check a script. Any failure returns _UNAVAILABLE."""
+    """Compute the tables in a short-lived subprocess with the scrubbed environment. The subprocess is not an isolation
+    boundary for the harness (it imports the same libraries the callers already load); what it buys is that the tables are
+    computed in an interpreter started in isolated mode (-I) with only the allowlisted environment, so a stray module or a
+    PYTHON*/LD_* variable of the caller cannot alter which names count as allowed. Any failure returns _UNAVAILABLE."""
     from .engine import scrubbed_env
 
     code = f"import json; from brickmagination.guard import _compute; print({_TABLES_MARK!r} + json.dumps(_compute()))"
     try:
         p = subprocess.run([sys.executable, "-I", "-c", code], env=scrubbed_env(), capture_output=True, text=True,
                            errors="replace", timeout=180)
+        if p.returncode != 0:
+            return _UNAVAILABLE
         line = next(ln for ln in p.stdout.splitlines() if ln.startswith(_TABLES_MARK))
         d = json.loads(line[len(_TABLES_MARK):])
         union = frozenset(a for f in d["foreign"].values() for a in f) - _NEEDED_ATTRS
         return _Tables(True, frozenset(d["allowed"]), frozenset(d["broken"]), d["modattrs"],
                        {k: frozenset(v) for k, v in d["foreign"].items()},
                        {k: frozenset(v) for k, v in d["foreign_objs"].items()}, union)
-    except (OSError, subprocess.SubprocessError, StopIteration, ValueError, KeyError):
+    except (OSError, subprocess.SubprocessError, StopIteration, ValueError, KeyError, TypeError, AttributeError):
         return _UNAVAILABLE
 
 
 def _tables() -> _Tables:
     """The module tables, built once per process from the fixed allowlist. A failed build is not remembered: the next call
-    tries again (and until one works, every script is rejected)."""
+    tries again. Raises GuardUnavailable while no build has worked."""
     global _cache
     if _cache is None:
-        t = _build_tables()
-        if not t.ok:
-            return t
-        _cache = t
+        with _lock:
+            if _cache is None:
+                t = _build_tables()
+                if not t.ok:
+                    raise GuardUnavailable("the script check could not start: its module tables could not be built "
+                                           "(the interpreter subprocess failed); check the installation with `bmag doctor`")
+                _cache = t
     return _cache
 
 
@@ -187,7 +203,7 @@ def module_allowed(name: str) -> bool:
 
 def foreign_modules(module: str) -> frozenset[str]:
     """Names in allowed module `module` that hold modules outside the allowlist (typing.operator, dataclasses.sys, ...)."""
-    return _tables().foreign.get(module, frozenset())
+    return _tables().foreign.get(module, frozenset())  # raises GuardUnavailable rather than answering "none"
 
 
 def _resolve(node: ast.AST, bound: dict[str, str]) -> str | None:
@@ -237,7 +253,7 @@ def _import_violations(node: ast.AST, line: int, bound: dict[str, str], out: lis
                 bad(f"'from brickmagination import {a.name}' is not allowed (only brickmagination.kit)")
             elif a.asname and _bad_component(a.asname):
                 bad(f"importing the name '{a.asname}' is not allowed ({_why(a.asname)})")
-            elif "brickmagination.kit" in t.broken or not t.ok:
+            elif "brickmagination.kit" in t.broken:
                 bad("import of 'brickmagination.kit' is not available here")
             else:
                 bound[a.asname or "kit"] = "brickmagination.kit"
@@ -295,10 +311,7 @@ def check_source(source: str) -> list[str]:
         tree = ast.parse(source)
     except SyntaxError:
         return []
-    t = _tables()
-    if not t.ok:
-        return ["line 1: the script check could not start (module tables unavailable); this is not your script's fault, "
-                "run it again"]
+    t = _tables()  # raises GuardUnavailable: a harness fault, not a script problem
     found: list[tuple[int, str]] = []
     bound: dict[str, str] = {}  # imported module name (or alias) -> the allowed module it is
     for node in ast.walk(tree):
@@ -337,7 +350,9 @@ def check_source(source: str) -> list[str]:
                 bad(f"attribute '.{node.attr}' is not allowed (it names a module that allowed modules re-export)")
             else:
                 base = _resolve(node.value, bound)
-                if base == "brickmagination" and node.attr != "kit":
+                if base and f"{base}.{node.attr}" in t.broken:
+                    bad(f"'{base}.{node.attr}' is a module that cannot be loaded and is not allowed")
+                elif base == "brickmagination" and node.attr != "kit":
                     bad(f"'brickmagination.{node.attr}' is not allowed (only brickmagination.kit)")
                 elif base and node.attr in t.foreign.get(base, ()):
                     bad(f"'{base}.{node.attr}' is another module and is not allowed")
@@ -349,7 +364,7 @@ def check_source(source: str) -> list[str]:
 
 
 def explain(violations: list[str]) -> str:
-    shown = violations[:_MAX_REPORTED]
+    shown = violations[:_MAX_REPORTED]  # script problems only; a GuardUnavailable never gets here
     more = f"\n... and {len(violations) - len(shown)} more" if len(violations) > len(shown) else ""
     return ("script rejected before running: it uses something build scripts may not use.\n"
             + "\n".join(shown) + more

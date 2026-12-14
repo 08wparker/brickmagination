@@ -107,7 +107,14 @@ def scrubbed_env(environ=None, *, for_tools: bool = False) -> dict[str, str]:
     if for_tools:
         names |= TOOL_ENV
         prefixes = prefixes + TOOL_ENV_PREFIXES
-    return {k: v for k, v in environ.items() if k in names or k.startswith(prefixes)}
+    out = {k: v for k, v in environ.items() if k in names or k.startswith(prefixes)}
+    if "LD_LIBRARY_PATH" in out:  # empty and relative entries mean "the current directory", which can be the run folder
+        keep = [d for d in out["LD_LIBRARY_PATH"].split(os.pathsep) if d and os.path.isabs(d)]
+        if keep:
+            out["LD_LIBRARY_PATH"] = os.pathsep.join(keep)
+        else:
+            del out["LD_LIBRARY_PATH"]
+    return out
 
 
 _MARK = "BRICKMAGINATION_REPORT:"
@@ -143,7 +150,9 @@ def run_build_script(script_path, palette_path=None, timeout: float = 120, mpd_p
 
     Scripts are treated as untrusted (model-written) by default. The static check in brickmagination.guard runs first
     (check_script defaults to scrub_env); a rejected script is not run, and the reason is returned in `stderr` with `report`
-    None, which the build loop hands to the model as an ordinary failure. The subprocess gets only the allowlisted environment
+    None, which the build loop hands to the model as an ordinary failure. If the check itself cannot start,
+    guard.GuardUnavailable is raised instead: that is a harness fault, not a script failure, and callers must not feed it to
+    the model. The subprocess gets only the allowlisted environment
     (see SAFE_ENV) and runs in isolated mode (-I), so a stray module in `cwd` cannot shadow the standard library. This is a
     guard rail, not a sandbox (see SECURITY.md). Trusted callers (hand-written samples, tests) opt out with scrub_env=False,
     and callers that check the script themselves pass check_script=False.

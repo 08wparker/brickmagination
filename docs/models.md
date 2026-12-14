@@ -4,7 +4,7 @@
 brickmagination run "a red barn" --model gemini:gemini-4-neon        # the default
 brickmagination run "a red barn" --model anthropic:claude-opus-5-5
 brickmagination run "a red barn" --model openai:<model id>
-brickmagination run "a red barn" --model openai-compatible:<model id>   # needs OPENAI_BASE_URL
+brickmagination run "a red barn" --model openai-compatible:<model id>   # needs OPENAI_COMPATIBLE_BASE_URL
 ```
 
 `--model provider:model` is exact. A bare name is routed by prefix: `gemini-*` to Gemini, `claude-*` to Anthropic,
@@ -16,13 +16,18 @@ brickmagination run "a red barn" --model openai-compatible:<model id>   # needs 
 | `gemini` | `GEMINI_API_KEY` | none | built in; input counted at 1.25x for the run caps |
 | `anthropic` | `ANTHROPIC_API_KEY` | `ANTHROPIC_BASE_URL` (optional) | built in for claude-fable-5-2, claude-opus-5-5, claude-sonnet-5-5 |
 | `openai` | `OPENAI_API_KEY` | `OPENAI_BASE_URL` (optional) | none |
-| `openai-compatible` | `OPENAI_API_KEY` (optional) | `OPENAI_BASE_URL` (required) | none |
+| `openai-compatible` | `OPENAI_COMPATIBLE_API_KEY` (optional) | `OPENAI_COMPATIBLE_BASE_URL` (required) | none (unknown, so `--max-total-tokens` applies) |
 | `fireworks` | `FIREWORKS_API_KEY` | none (fixed: `https://api.fireworks.ai/inference/v1`) | built in for kimi-k3, qwen3p8-max, deepseek-v4p1-flash, glm-5p3-flash |
 
 Set a key in your shell or in a `.env` file in the folder you run brickmagination from. A missing key stops the run with a message
-that names the right variable. For a local server or a router, point `OPENAI_BASE_URL` at its `/v1` address (for example
+that names the right variable. For a local server or a router, point `OPENAI_COMPATIBLE_BASE_URL` at its `/v1` address (for example
 `http://localhost:8000/v1`); brickmagination posts to `<base>/chat/completions` with `max_tokens`, and sends no
-`Authorization` header if `OPENAI_API_KEY` is unset.
+`Authorization` header if `OPENAI_COMPATIBLE_API_KEY` is unset. Your `OPENAI_API_KEY` is never sent to such a server, and even
+bare `gpt-*` names routed there are priced as unknown.
+
+**Base-URL rule.** A `*_BASE_URL` is honoured only from the process environment, or from the same `.env` file the key was read
+from; a base URL in some other `.env` (for example one in the folder you happen to run from) is ignored, so a stray file cannot
+redirect your key. The URL must be `https://`, or `http://` to `localhost`, `127.0.0.1` or `[::1]`. Redirects are never followed.
 
 ## Cost caps
 

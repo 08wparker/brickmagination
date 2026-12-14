@@ -23,7 +23,11 @@ be steered by text inside an image or prompt (prompt injection). Treat every gen
   `LC_*`, `TMPDIR`, `XDG_*`, the `BRICKNET_*` and `BRICKAGENT_SET` settings and `LPUB3D_BIN`), and Python runs in isolated
   mode (`-I`), so `PYTHONPATH` is ignored and files in the run folder cannot shadow standard modules. The Gemini key is
   therefore not visible to scripts.
-- The key is held in memory, sent only in an HTTP header to Google, and never written to run folders, transcripts or logs.
+- The key is held in memory, sent only in an HTTP header to the provider you chose, and never written to run folders, transcripts or logs.
+  Error text is scrubbed of the key before it is shortened or shown. Redirects are never followed, so a header cannot be re-sent
+  elsewhere. A provider base URL (`*_BASE_URL`) is read only from the environment or the same `.env` file as its key, and must be
+  https (plain http only for localhost, 127.0.0.1 or ::1). The OpenAI key is never sent to an OpenAI-compatible endpoint, which
+  has its own `OPENAI_COMPATIBLE_*` variables.
 
 ### What this does NOT protect against
 

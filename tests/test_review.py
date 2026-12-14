@@ -282,3 +282,19 @@ def test_review_from_a_build_script_in_a_subprocess(tmp_path):
     with pytest.raises(RuntimeError):
         (tmp_path / "bad.py").write_text("def build():\n    raise ValueError('boom')\n")
         review(tmp_path / "bad.py")
+
+
+def test_parts_from_script_ignores_a_forged_marker(tmp_path):
+    import pytest as _pytest
+
+    from brickmagination.review import parts_from_script
+
+    s = tmp_path / "build.py"
+    s.write_text("from brickagent import Assembly\nprint('BRICKMAGINATION_PARTS:[{\"forged\": 1}]')\n"
+                 "def build():\n    return Assembly('x')\n")
+    flat, _ = parts_from_script(s, timeout=60)
+    assert flat != [{"forged": 1}]
+    bad = tmp_path / "bad.py"
+    bad.write_text("def build():\n    raise RuntimeError('x')\n")
+    with _pytest.raises(RuntimeError):
+        parts_from_script(bad, timeout=60)

@@ -941,14 +941,14 @@ def _compose(vx: Voxels, brief: dict | None, cap: int | None, meta: dict) -> Rev
 _MARK = "BRICKMAGINATION_PARTS:"
 
 
-def _wrapper(target: Path) -> str:
+def _wrapper(target: Path, nonce: str) -> str:
     return (
         "import json, runpy\n"
         "from brickmagination.review import flat_parts\n"
         "def build():\n"
         f"    ns = runpy.run_path({str(target)!r}, run_name='build_script')\n"
         "    model = ns['build']()\n"
-        f"    print({_MARK!r} + json.dumps(flat_parts(model)))\n"
+        f"    print({_MARK + nonce + ':'!r} + json.dumps(flat_parts(model)))\n"
         "    return model\n"
     )
 
@@ -956,7 +956,7 @@ def _wrapper(target: Path) -> str:
 def parts_from_script(script, palette=None, timeout: float = 120) -> tuple[list[dict], dict]:
     """Run a (model-written, untrusted) build script in engine.run_build_script's scrubbed subprocess and return
     (flat parts, engine report). Raises RuntimeError with the script's stderr if it did not produce a model."""
-    from .engine import run_build_script
+    from .engine import new_marker, report_from, run_build_script
     from .guard import check_file
 
     problem = check_file(script)  # the wrapper below is ours; the script it runs is not
@@ -964,13 +964,11 @@ def parts_from_script(script, palette=None, timeout: float = 120) -> tuple[list[
         raise RuntimeError(problem)
     with tempfile.TemporaryDirectory() as tmp:
         wrapper = Path(tmp) / "review_wrapper.py"
-        wrapper.write_text(_wrapper(Path(script).resolve()))
+        nonce, marker = new_marker(_MARK)  # the wrapper is ours and is not shown to the model; the nonce is only in this file
+        wrapper.write_text(_wrapper(Path(script).resolve(), nonce))
         res = run_build_script(wrapper, palette, timeout=timeout, cwd=tmp, scrub_env=True, check_script=False)
-    flat = None
-    for line in res.stdout.splitlines():
-        if line.startswith(_MARK):
-            flat = json.loads(line[len(_MARK):])
-    if flat is None:
+    flat, _ = report_from(res.stdout, marker, res.exit_code)
+    if not isinstance(flat, list):
         raise RuntimeError(f"build script did not produce a model (exit {res.exit_code}): {res.stderr[-800:]}")
     return flat, res.report or {}
 

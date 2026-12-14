@@ -79,6 +79,17 @@ def test_tool_call_with_unparseable_arguments_is_reported_not_run(tmp_path):
     assert "NOT RUN" in tool_texts(d)[0] and "not valid JSON" in tool_texts(d)[0]
 
 
+def test_an_unavailable_script_check_stops_the_run_instead_of_blaming_the_script(tmp_path, monkeypatch):
+    from brickmagination import guard
+
+    monkeypatch.setattr(guard, "_cache", None)
+    monkeypatch.setattr(guard, "_build_tables", lambda: guard._UNAVAILABLE)
+    prov = Fake(BRIEF, call("write_build", code=GOOD), call("write_build", code=GOOD))
+    with pytest.raises(guard.GuardUnavailable, match="could not start"):
+        run_build("a test", "fake-model", provider=prov, run_dir=tmp_path / "run")
+    assert len(prov.turns) == 1  # the model was not asked to rewrite a script that was never judged
+
+
 def test_run_folder_contents(tmp_path):
     r, _, d = run(tmp_path, call("write_build", code=GOOD), call("view", angles=["home"]), call("finish", summary="ok"))
     for name in ["prompt.txt", "brief.json", "palette.json", "build_01.py", "report_01.json", "model_01.mpd",

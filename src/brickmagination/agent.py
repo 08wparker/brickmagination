@@ -19,6 +19,7 @@ from pathlib import Path
 from . import lpub
 from .brief import make_brief
 from .engine import run_build_script
+from .guard import GuardUnavailable
 from .palette import palette_for, pieces_available, summary, write_palette_data
 from .prompts import BUILD_SYSTEM
 from .providers import (ApiKeyError, Provider, ProviderError, Turn, call_token_limit, cap_mult, default_call_tokens,
@@ -453,8 +454,8 @@ def run_build(prompt: str, model: str, *, image: str | Path | None = None, max_p
             run.max_parts = cap_from_brief(brief, limit=avail)
         run._log({"role": "brief", **{k: v for k, v in _jsonable_turn(bt).items() if k != "role"}})
         stop = run.run(brief)
-    except ApiKeyError:
-        raise  # the CLI shows its message; there is nothing useful to keep from this run
+    except (ApiKeyError, GuardUnavailable):
+        raise  # the CLI shows its message; a broken script check is not the model's fault, so it is never fed back to it
     except ProviderError as e:
         error = str(e)[:1500]
         stop = "wall_clock" if time.time() > started + wall_clock else "error"

@@ -104,3 +104,21 @@ def test_doctor_lists_the_compatible_endpoint_variables(no_key, monkeypatch):
     c = doctor.check_key()
     assert "OPENAI_COMPATIBLE_BASE_URL: yes (environment)" in c.detail and "http://localhost" not in c.detail
     assert "OPENAI_COMPATIBLE_BASE_URL" in c.fix
+
+
+def test_doctor_survives_an_unreadable_env_file(no_key, monkeypatch, tmp_path):
+    (tmp_path / ".env").write_bytes(b"GEMINI_API_KEY=\xff\n")
+    monkeypatch.chdir(tmp_path)
+    monkeypatch.delenv("GEMINI_API_KEY", raising=False)
+    assert "GEMINI_API_KEY: no" in doctor.check_key().detail
+
+
+def test_cli_shows_a_short_message_when_the_script_check_cannot_start(monkeypatch, capsys, tmp_path):
+    from brickmagination import guard
+
+    def boom(*a, **k):
+        raise guard.GuardUnavailable("the script check could not start")
+
+    monkeypatch.setattr(cli, "_main", boom)
+    assert cli.main(["build", "x"]) == 2
+    assert "could not start" in capsys.readouterr().err

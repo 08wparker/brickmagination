@@ -10,7 +10,7 @@ import sys
 from dataclasses import dataclass
 
 from . import lpub
-from .providers import KEY_URL, PROVIDERS, load_var
+from .providers import KEY_URL, PROVIDERS, ProviderError, load_var
 
 
 @dataclass
@@ -65,7 +65,10 @@ def _present(var: str) -> str:
     """"environment", ".env" or "" for one setting. Only whether it is set is ever looked at, never printed."""
     if os.environ.get(var):
         return "environment"
-    return ".env" if load_var(var) else ""
+    try:
+        return ".env" if load_var(var) else ""
+    except ProviderError:  # an unreadable or non-UTF-8 .env: nothing usable from it
+        return ""
 
 
 def check_key() -> Check:

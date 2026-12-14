@@ -69,11 +69,12 @@ def add_instructions(r: dict, out: Path) -> dict:
 
 
 def main(argv: list[str] | None = None) -> int:
+    from .guard import GuardUnavailable
     from .providers import ApiKeyError
 
     try:
         return _main(argv)
-    except ApiKeyError as e:  # missing or rejected key: a short message, no traceback
+    except (ApiKeyError, GuardUnavailable) as e:  # missing or rejected key, or a broken script check: a short message, no traceback
         print(f"brickmagination: {e}", file=sys.stderr)
         return 2
 

@@ -13,10 +13,15 @@ be steered by text inside an image or prompt (prompt injection). Treat every gen
 - Before it starts, a static check (`src/brickmagination/guard.py`) parses the script and refuses to run it if it imports
   anything outside `brickagent`, `brickmagination.kit`, `math`, `itertools`, `functools`, `random`, `dataclasses`, `typing`,
   `collections`; uses names such as `open`, `exec`, `eval`, `compile`, `__import__`, `getattr`, `os`, `sys`, `subprocess`,
-  `socket`, `pathlib`, `shutil`; or touches dunder or underscore-private attributes. The reason goes back to the model as an
+  `socket`, `pathlib`, `shutil`; uses brickagent's own file writers (`write`, `view`, `export`) or the helpers that evaluate
+  string annotations (`get_type_hints`, `ForwardRef`, `singledispatch`); or touches dunder or underscore-private attributes.
+  Every part of a dotted import and every alias is checked. The reason goes back to the model as an
   ordinary tool result, so it can fix the script, and the script is not run.
-- The process gets a copy of your environment with every variable whose name contains `KEY`, `TOKEN`, `SECRET` or
-  `PASSWORD` removed (case-insensitive). The Gemini key is therefore not visible to scripts.
+- Scripts are untrusted by default: the static check and the environment scrub are on unless a trusted caller passes
+  `scrub_env=False` to `run_build_script`. The process gets only an allowlist of your environment (`PATH`, `HOME`, `LANG`,
+  `LC_*`, `TMPDIR`, `XDG_*`, the `BRICKNET_*` and `BRICKAGENT_SET` settings and `LPUB3D_BIN`), and Python runs in isolated
+  mode (`-I`), so `PYTHONPATH` is ignored and files in the run folder cannot shadow standard modules. The Gemini key is
+  therefore not visible to scripts.
 - The key is held in memory, sent only in an HTTP header to Google, and never written to run folders, transcripts or logs.
 
 ### What this does NOT protect against
@@ -27,8 +32,7 @@ modules and objects as attributes. We block the ones we know of; we cannot promi
 
 - The process runs as you. It can read and write any file you can, use the network, and start other programs, unless the
   static check stops the code that tries.
-- Variables not named like secrets stay visible: for example `SSH_AUTH_SOCK`, `DATABASE_URL`, `HOME`, `PATH`, or a secret
-  stored under an unusual name.
+- `HOME` and `PATH` stay visible, so a script that got past the static check can still find files under your home directory.
 - Nothing limits memory, CPU or disk use, only wall-clock time. The timeout kills the script's own process, not anything it
   started.
 - The same applies to `uv run` of anything you did not write. LPub3D is a separate program that opens files brickmagination

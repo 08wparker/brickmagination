@@ -117,7 +117,7 @@ def main(argv: list[str]) -> int:
     canvas.save(OUT, optimize=True)
     if OUT.stat().st_size > 600_000:
         canvas.quantize(128).save(OUT, optimize=True)
-    print(f"{OUT} {canvas.size[0]}x{canvas.size[1]} {OUT.stat().st_size // 1024} KB, rows: " + ", ".join(f"{t} ({sum(map(len, l))})" for t, l in tile_rows))
+    print(f"{OUT} {canvas.size[0]}x{canvas.size[1]} {OUT.stat().st_size // 1024} KB, rows: " + ", ".join(f"{t} ({sum(map(len, rows_))})" for t, rows_ in tile_rows))
     return 0
 
 

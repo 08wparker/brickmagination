@@ -6,7 +6,6 @@ top of the engine can be trusted.
 
 import json
 import os
-import shutil
 import subprocess
 import sys
 import textwrap

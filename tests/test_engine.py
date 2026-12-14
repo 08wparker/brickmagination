@@ -1,9 +1,5 @@
-import json
-import subprocess
-import sys
 import textwrap
 
-import pytest
 from brickagent import Assembly, at
 
 from brickmagination.engine import run_build_script, stats, validate

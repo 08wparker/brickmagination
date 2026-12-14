@@ -68,5 +68,5 @@ def make_booklet(run: str | Path, title: str | None = None, reference: str | Pat
             info = json.loads(line[len(_MARK):])
             (d / "instructions_result.json").write_text(json.dumps(info, indent=1))
             return info
-    err = "\n".join(l for l in p.stderr.splitlines() if not l.startswith("pybullet"))
+    err = "\n".join(ln for ln in p.stderr.splitlines() if not ln.startswith("pybullet"))
     raise RuntimeError("instructions failed:\n" + err[-1500:])

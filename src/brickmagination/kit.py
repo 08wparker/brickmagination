@@ -8,7 +8,7 @@ from __future__ import annotations
 
 import numpy as np
 import brickagent
-from brickagent import UP, Assembly, Occurrence, Pose, catalog, measure, move, resolve, spin
+from brickagent import UP, Assembly, Occurrence, measure, move, resolve, spin
 
 STUD, PLATE = 20, 8
 

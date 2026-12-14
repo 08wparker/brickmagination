@@ -86,7 +86,7 @@ def test_emit_counts_and_reparse(built):
 
 def test_emit_positions_roundtrip(built):
     flat, steps = order_steps(built)
-    rows = [l.split() for l in emit_mpd(flat, steps, "t").splitlines() if l.startswith("1 ")]
+    rows = [ln.split() for ln in emit_mpd(flat, steps, "t").splitlines() if ln.startswith("1 ")]
     order = [i for s in steps for i in s.parts]
     for row, i in zip(rows, order):
         assert int(row[1]) == flat[i].color and row[-1] == f"{flat[i].stem}.dat"
@@ -118,7 +118,7 @@ def test_recolour_steps_colours_by_step_and_keeps_geometry():
     from brickmagination import lpub_batch
     text = "0 FILE m\n1 7 1 2 3 1 0 0 0 1 0 0 0 1 3001.dat\n0 STEP\n1 7 4 5 6 1 0 0 0 1 0 0 0 1 3001.dat\n0 STEP\n0 NOFILE\n"
     out = lpub_batch.recolour_steps(text).splitlines()
-    assert [l.split()[1] for l in out if l.startswith("1 ")] == ["4", "1"]
+    assert [ln.split()[1] for ln in out if ln.startswith("1 ")] == ["4", "1"]
     assert out[1].split()[2:] == text.splitlines()[1].split()[2:]
 
 

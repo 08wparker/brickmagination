@@ -18,15 +18,15 @@ jobs:
     env:
       BRICKNET_DATA: ${{ github.workspace }}/.bricknet-data
     steps:
-      - uses: actions/checkout@v4
-      - uses: astral-sh/setup-uv@v6
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262  # v4.4.0
+      - uses: astral-sh/setup-uv@d0cc045d04ccac9d8b7881df0226f9e82c39688e  # v6.8.0
       - name: Install dependencies
         run: uv sync
         env:
           CFLAGS: ${{ runner.os == 'macOS' && '-Dfdopen=fdopen' || '' }}   # pybullet does not compile on recent macOS clang without it
       - name: Cache BrickNet collision meshes (about 1 GB)
         id: meshes
-        uses: actions/cache@v4
+        uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830  # v4.3.0
         with:
           path: .bricknet-data
           key: bricknet-meshes-${{ runner.os }}-v1
@@ -38,4 +38,5 @@ jobs:
           uv run pytest -q
           tests/test_agent.py tests/test_engine.py tests/test_engine_guards.py tests/test_guard.py tests/test_inventory.py
           tests/test_instructions.py tests/test_modules.py tests/test_palette.py tests/test_refine.py
-          tests/test_review.py tests/test_setup.py
+          tests/test_review.py tests/test_setup.py tests/test_providers.py tests/test_booklet.py
+          tests/test_compare_providers.py tests/test_kit_stack.py

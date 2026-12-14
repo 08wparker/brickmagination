@@ -41,8 +41,8 @@ and finish when the model is valid AND looks right.
 - The whole thing must stand under gravity. Heavy overhangs fall; support them.
 - Stay within the part cap.
 - The script may import only brickagent, brickmagination.kit, math, itertools, functools, random, dataclasses, typing and
-  collections. It may not use open, exec, eval, os, sys, subprocess, getattr, inspect or dunder attributes: a script that
-  does is rejected before it runs.
+  collections. It may not use open, exec, eval, os, sys, subprocess, getattr, inspect, write, view, get_type_hints or dunder attributes
+  (the harness writes and renders the model itself): a script that does is rejected before it runs.
 
 # Coordinates and the `put` helper
 The engine works in LDraw units: 1 stud = 20 LDU horizontally, 1 plate = 8 LDU, 1 brick = 3 plates = 24 LDU, and -y is

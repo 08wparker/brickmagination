@@ -18,7 +18,7 @@ from pathlib import Path
 
 from brickmagination.agent import run_build, slugify
 from brickmagination.cli import add_instructions
-from brickmagination.providers import PROVIDERS, load_var, provider_for, safe_model
+from brickmagination.providers import PROVIDERS, load_endpoint, load_var, provider_for, safe_model
 
 DEFAULT_PROMPT = "a cartoon plumber character with a red cap, moustache and blue overalls, about 100 pieces"
 OPENAI_PLACEHOLDER = "openai:SET-A-MODEL-ID"  # not a real model: pass --models or set OPENAI_MODEL
@@ -41,7 +41,7 @@ def skip_reason(model: str) -> str | None:
         return f"cannot use this model name: {e}"
     info = PROVIDERS[prov]
     if prov == "openai-compatible":
-        return None if load_var(info.base_url_env) else f"skipped: no base URL, add {info.base_url_env}=... to .env"
+        return None if load_endpoint(info.key_env, info.base_url_env)[1] else f"skipped: no base URL, add {info.base_url_env}=... to .env"
     return None if load_var(info.key_env) else f"skipped: no key, add {info.key_env}=... to .env"
 
 

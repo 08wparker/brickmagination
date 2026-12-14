@@ -50,10 +50,10 @@ def test_cli_exits_with_short_message_when_key_missing(no_key, capsys):
 def test_rejected_key_gives_the_same_kind_of_message_and_never_prints_the_key(monkeypatch, capsys):
     body = b'{"error": {"code": 400, "message": "API key not valid. Please pass a valid API key."}}'
 
-    def refuse(req, timeout=None):
+    def refuse(req, timeout):
         raise urllib.error.HTTPError(req.full_url, 400, "Bad Request", {}, io.BytesIO(body))
 
-    monkeypatch.setattr(providers.urllib.request, "urlopen", refuse)
+    monkeypatch.setattr(providers, "open_url", refuse)
     g = Gemini("gemini-4-neon", api_key=SECRET, retries=0)
     with pytest.raises(ApiKeyError) as e:
         g.complete("sys", [{"role": "user", "text": "hi"}])
@@ -63,10 +63,10 @@ def test_rejected_key_gives_the_same_kind_of_message_and_never_prints_the_key(mo
 def test_rate_limit_is_not_reported_as_a_bad_key(monkeypatch):
     body = b'{"error": {"code": 429, "message": "Quota exceeded ... limit: 0"}}'
 
-    def limited(req, timeout=None):
+    def limited(req, timeout):
         raise urllib.error.HTTPError(req.full_url, 429, "Too Many", {}, io.BytesIO(body))
 
-    monkeypatch.setattr(providers.urllib.request, "urlopen", limited)
+    monkeypatch.setattr(providers, "open_url", limited)
     with pytest.raises(providers.ProviderError) as e:
         Gemini("gemini-4-neon", api_key=SECRET, retries=0).complete("sys", [{"role": "user", "text": "hi"}])
     assert not isinstance(e.value, ApiKeyError) and "paid" in str(e.value) and SECRET not in str(e.value)
@@ -91,7 +91,16 @@ def test_doctor_reports_yes_no_only_and_gives_fixes(monkeypatch, tmp_path):
 
 
 def test_doctor_key_missing_says_no_and_how_to_fix(no_key, monkeypatch):
-    for v in ("ANTHROPIC_API_KEY", "OPENAI_API_KEY", "OPENAI_BASE_URL"):
+    for v in ("ANTHROPIC_API_KEY", "OPENAI_API_KEY", "OPENAI_COMPATIBLE_BASE_URL", "OPENAI_COMPATIBLE_API_KEY", "FIREWORKS_API_KEY"):
         monkeypatch.delenv(v, raising=False)
     c = doctor.check_key()
     assert not c.ok and "GEMINI_API_KEY: no" in c.detail and ".env.example" in c.fix and "aistudio.google.com/apikey" in c.fix
+
+
+def test_doctor_lists_the_compatible_endpoint_variables(no_key, monkeypatch):
+    for v in ("ANTHROPIC_API_KEY", "OPENAI_API_KEY", "OPENAI_COMPATIBLE_BASE_URL", "OPENAI_COMPATIBLE_API_KEY"):
+        monkeypatch.delenv(v, raising=False)
+    monkeypatch.setenv("OPENAI_COMPATIBLE_BASE_URL", "http://localhost:8000/v1")
+    c = doctor.check_key()
+    assert "OPENAI_COMPATIBLE_BASE_URL: yes (environment)" in c.detail and "http://localhost" not in c.detail
+    assert "OPENAI_COMPATIBLE_BASE_URL" in c.fix

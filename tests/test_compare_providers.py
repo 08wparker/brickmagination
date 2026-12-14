@@ -14,7 +14,8 @@ spec.loader.exec_module(cp)
 
 @pytest.fixture
 def env(monkeypatch, tmp_path):
-    for v in ("GEMINI_API_KEY", "ANTHROPIC_API_KEY", "OPENAI_API_KEY", "OPENAI_BASE_URL", "OPENAI_MODEL"):
+    for v in ("GEMINI_API_KEY", "ANTHROPIC_API_KEY", "OPENAI_API_KEY", "OPENAI_BASE_URL", "OPENAI_COMPATIBLE_API_KEY",
+              "OPENAI_COMPATIBLE_BASE_URL", "FIREWORKS_API_KEY", "OPENAI_MODEL"):
         monkeypatch.delenv(v, raising=False)
     monkeypatch.setattr(providers, "ENV_FILE", tmp_path / "p" / ".env")
     monkeypatch.chdir(tmp_path)
@@ -66,3 +67,12 @@ def test_failure_does_not_stop_the_others_and_results_are_written(env, tmp_path)
     md = (folder / "results.md").read_text()
     assert "boom" in md and "| gemini:gemini-4-hydrogen | none sent (provider default) | yes | 90 | 5 | $0.50 | 12.0 | 0.70 | 0.90 | finished" in md
     assert (folder / "contact_sheet.png").exists()
+
+
+def test_compatible_needs_its_own_base_url_not_the_openai_one(env):
+    env.setenv("OPENAI_BASE_URL", "https://openai-proxy.example")
+    env.setenv("OPENAI_API_KEY", "SECRET-VALUE")
+    reason = cp.skip_reason("openai-compatible:local-model")
+    assert "OPENAI_COMPATIBLE_BASE_URL" in reason and "SECRET-VALUE" not in reason
+    env.setenv("OPENAI_COMPATIBLE_BASE_URL", "http://localhost:8000/v1")
+    assert cp.skip_reason("openai-compatible:local-model") is None

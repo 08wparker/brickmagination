@@ -58,7 +58,7 @@ def check_lpub3d() -> Check:
 
 
 KEY_VARS = tuple(dict.fromkeys(v for p in PROVIDERS.values() for v in (p.key_env, p.base_url_env) if v
-                               and (v.endswith("_API_KEY") or v == "OPENAI_BASE_URL")))  # from the provider registry
+                               and (v.endswith("_API_KEY") or v == "OPENAI_COMPATIBLE_BASE_URL")))  # from the provider registry
 
 
 def _present(var: str) -> str:
@@ -77,8 +77,9 @@ def check_key() -> Check:
     ok = any(found[v] for v in KEY_VARS if v.endswith("_API_KEY"))
     return Check("API keys", ok, detail,
                  "Copy .env.example to .env and set GEMINI_API_KEY=... (or export it). Get a key at "
-                 f"{KEY_URL}; gemini-4-neon needs a paid (billing-enabled) key. ANTHROPIC_API_KEY, OPENAI_API_KEY and "
-                 "OPENAI_BASE_URL are optional, for other providers (see docs/models.md).")
+                 f"{KEY_URL}; gemini-4-neon needs a paid (billing-enabled) key. ANTHROPIC_API_KEY, OPENAI_API_KEY, "
+                 "FIREWORKS_API_KEY and, for your own OpenAI-compatible server, OPENAI_COMPATIBLE_BASE_URL (with an optional "
+                 "OPENAI_COMPATIBLE_API_KEY) are optional, for other providers (see docs/models.md).")
 
 
 def check_personal_palette() -> Check:

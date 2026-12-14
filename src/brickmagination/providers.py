@@ -6,8 +6,14 @@ Messages are provider-neutral dicts:
   {"role": "tool", "results": [(ToolCall, text, [(mime, bytes), ...]), ...]}
 Tools are {"name", "description", "parameters": <JSON schema object>}.
 
-The API key is read from the environment or the repo's git-ignored .env. It is only ever held in memory and
-sent in the x-goog-api-key header: it is never printed, logged or written.
+Keys and base URLs are read from the process environment or from a git-ignored .env file (the folder brickmagination is run
+from, then the project folder). A key is only ever held in memory and sent in a request header: it is never printed, logged or
+written.
+
+Where a base URL may come from: the process environment, or the SAME file the key was read from. A base URL in a different
+.env file than the key's is ignored, so an untrusted checkout's .env cannot redirect a key that came from your shell or from
+another file. A base URL must be https, except http://localhost, http://127.0.0.1 and http://[::1] (a local server). Redirects
+are never followed, so a key header cannot be forwarded to another host.
 """
 
 from __future__ import annotations
@@ -19,6 +25,7 @@ import os
 import re
 import time
 import urllib.error
+import urllib.parse
 import urllib.request
 from dataclasses import dataclass, field
 from pathlib import Path
@@ -75,6 +82,52 @@ class ProviderError(RuntimeError):
     pass
 
 
+class UnknownModelError(ProviderError):
+    """A bare model name no provider claims. Cost and limit helpers fall back to defaults for it; other errors propagate."""
+
+
+EMPTY_NOTE = "(no output: the reply hit the output limit before producing anything)"
+
+
+def redact(text: str, secret: str) -> str:
+    """`text` with every occurrence of `secret` replaced; unchanged when there is no secret (an empty one would match everywhere)."""
+    return text.replace(secret, "***") if secret else text
+
+
+class _NoRedirect(urllib.request.HTTPRedirectHandler):
+    def redirect_request(self, *a, **k):  # a 3xx surfaces as an HTTPError instead of re-sending auth headers elsewhere
+        return None
+
+
+_OPENER = urllib.request.build_opener(_NoRedirect)
+
+
+def open_url(req: urllib.request.Request, timeout: float):
+    """urlopen that never follows a redirect. Both transports go through this, so tests can replace it."""
+    return _OPENER.open(req, timeout=timeout)
+
+
+def check_base_url(url: str) -> str:
+    """The URL without a trailing slash if it is https, or http to localhost / 127.0.0.1 / ::1; else ProviderError."""
+    u = urllib.parse.urlsplit(url)
+    local = (u.hostname or "") in ("localhost", "127.0.0.1", "::1")
+    if not u.hostname or u.scheme not in ("http", "https") or (u.scheme == "http" and not local):
+        raise ProviderError(f"base URL {url!r} is not allowed: use https (plain http only for localhost, 127.0.0.1 or ::1), "
+                            "so a key is never sent unencrypted to another machine.")
+    return url.rstrip("/")
+
+
+def attempt_timeout(timeout: float, deadline: float | None) -> float:
+    """Timeout for one attempt: the configured one, capped to the time left before `deadline` (a time.time() value; a small
+    floor so a request is not started with a few milliseconds). Raises ProviderError when the deadline has already passed."""
+    if deadline is None:
+        return timeout
+    left = deadline - time.time()
+    if left <= 0:
+        raise ProviderError("wall-clock deadline reached before the request was sent")
+    return max(5.0, min(timeout, left))
+
+
 KEY_URL = "https://aistudio.google.com/apikey"
 
 
@@ -104,6 +157,7 @@ class ToolCall:
     name: str
     args: dict
     id: str | None = None
+    error: str | None = None  # set when the model's arguments were not a JSON object: the agent returns it as the tool result
 
 
 @dataclass
@@ -142,23 +196,60 @@ def key_source(env_file: Path | None = None) -> str | None:
     return None
 
 
+def _parse_env_line(line: str) -> tuple[str, str] | None:
+    """(name, value) from a `NAME=value` line of a .env file. Accepts `export NAME=value`, matching quotes and a trailing
+    ` # comment` on an unquoted value; blank lines, comments and anything else give None."""
+    line = line.strip()
+    if not line or line.startswith("#") or "=" not in line:
+        return None
+    name, _, value = line.partition("=")
+    name = name.strip().removeprefix("export ").strip()
+    value = value.strip()
+    if len(value) >= 2 and value[0] == value[-1] and value[0] in "'\"":
+        value = value[1:-1]
+    else:
+        value = re.split(r"\s#", value, maxsplit=1)[0].strip()
+    return (name, value) if name else None
+
+
 def _read_env_key(f: Path, var: str = "GEMINI_API_KEY") -> str:
     try:
         lines = f.read_text().splitlines()
     except OSError:
         return ""
     for line in lines:
-        name, _, value = line.strip().partition("=")
-        if name.strip() == var and value.strip().strip("'\""):
-            return value.strip().strip("'\"")
+        kv = _parse_env_line(line)
+        if kv and kv[0] == var and kv[1]:
+            return kv[1]
     return ""
 
 
 def load_var(var: str) -> str:
-    """A setting from the environment, else from a .env file (see env_files). "" if unset. Used by the other adapters."""
+    """A setting from the environment, else from a .env file (see env_files). "" if unset. For keys and presence checks; a base
+    URL goes through load_endpoint, which only trusts the environment or the key's own file."""
     if not var:
         return ""
     return os.environ.get(var) or next((v for v in (_read_env_key(f, var) for f in env_files()) if v), "")
+
+
+def load_endpoint(key_var: str, url_var: str | None, *, api_key: str | None = None) -> tuple[str, str]:
+    """(key, base URL or "") for a provider. The key comes from `api_key`, the environment, or the first .env file that has it.
+    The base URL comes from the environment, or from the same file the key was read from: never from a different .env file than
+    the key's (see the module docstring). With an explicit `api_key`, only the environment is consulted for the URL."""
+    key, key_file = api_key or os.environ.get(key_var, ""), None
+    if not key:
+        for f in env_files():
+            key = _read_env_key(f, key_var)
+            if key:
+                key_file = f
+                break
+    url = os.environ.get(url_var, "") if url_var else ""
+    if url_var and not url:
+        if key_file is not None:
+            url = _read_env_key(key_file, url_var)
+        elif not key:  # no key to leak (a local server without one): any .env may name the server
+            url = next((v for v in (_read_env_key(f, url_var) for f in env_files()) if v), "")
+    return key, url
 
 
 def load_key(env_file: Path | None = None) -> str:
@@ -193,7 +284,11 @@ class Gemini:
                 parts += [_inline(*img) for img in m.get("images", [])]
                 out.append({"role": "user", "parts": parts})
             elif m["role"] == "assistant":
-                out.append(m["turn"].raw)  # verbatim, so thought signatures survive
+                raw = m["turn"].raw or {}
+                if any("text" in p and not p.get("thought") or "functionCall" in p for p in raw.get("parts") or []):
+                    out.append(raw)  # verbatim, so thought signatures survive
+                else:  # blocked, empty or thinking-only reply: Gemini rejects a turn without content parts
+                    out.append({"role": "model", "parts": [{"text": EMPTY_NOTE}]})
             else:  # tool results: all function responses first, then any images
                 parts, extra = [], []
                 for call, text, images in m["results"]:
@@ -206,8 +301,8 @@ class Gemini:
         return out
 
     def _post(self, body: dict, deadline: float | None = None) -> dict:
-        """POST with retries. With a deadline (time.time() value) each attempt's timeout is capped to the time
-        left (at least 60 s) and no retry is started past it."""
+        """POST with retries. With a deadline (time.time() value) each attempt's timeout is capped to the time left and no
+        retry is started past it. Redirects are not followed."""
         req = urllib.request.Request(
             f"{BASE_URL}/models/{self.model}:generateContent",
             data=json.dumps(body).encode(),
@@ -215,25 +310,27 @@ class Gemini:
         )
         last = ""
         for attempt in range(self.retries + 1):
-            timeout = self.timeout if deadline is None else max(60, min(self.timeout, deadline - time.time()))
+            timeout = attempt_timeout(self.timeout, deadline)
             try:
-                with urllib.request.urlopen(req, timeout=timeout) as r:
-                    return json.load(r)
+                with open_url(req, timeout) as r:
+                    return json.loads(r.read())
             except urllib.error.HTTPError as e:
-                last = f"HTTP {e.code}: {e.read().decode(errors='replace')[:1500]}"
-                if e.code in (400, 401, 403) and ("API key" in last or "API_KEY_INVALID" in last or e.code == 401):
+                last = f"HTTP {e.code}: {redact(e.read().decode(errors='replace'), self._key)[:1500]}"
+                if e.code == 401 or (e.code in (400, 403) and ("API_KEY_INVALID" in last or "API key not valid" in last)):
                     raise ApiKeyError(REJECTED_KEY_MESSAGE) from None
                 if "limit: 0" in last and self.model != "gemini-4-hydrogen":
                     last += FREE_TIER_NOTE
                 if e.code not in (429, 500, 502, 503, 504) or "limit: 0" in last:
                     break
+            except ValueError:  # a 200 whose body is not JSON (a proxy or captive-portal page): retried like a network error
+                last = "the reply was not valid JSON"
             except (urllib.error.URLError, TimeoutError, OSError) as e:
                 last = f"network error: {e}"
             if deadline is not None and time.time() + 2 * 2**attempt >= deadline:
                 last += " (wall-clock deadline reached, not retrying)"
                 break
             time.sleep(2 * 2**attempt)
-        raise ProviderError(f"{self.model}: {last.replace(self._key, '***')}")
+        raise ProviderError(f"{self.model}: {redact(last, self._key)}")
 
     def complete(self, system, messages, tools=None, *, max_output_tokens=16384, json_output=False,
                  deadline=None) -> Turn:
@@ -279,6 +376,7 @@ class ProviderInfo:
     call_tokens: int = 32768  # default output tokens per model call (thinking included)
     call_limit: int | None = None  # the model's own per-call maximum, where it was verified
     price_known: bool = True  # False: cost is unknowable (router/local server), so the token cap applies
+    model_adapters: tuple[tuple[str, str], ...] = ()  # (model id prefix, "module:Class") overriding `adapter` for those models
 
 
 PROVIDERS: dict[str, ProviderInfo] = {p.name: p for p in (
@@ -287,9 +385,12 @@ PROVIDERS: dict[str, ProviderInfo] = {p.name: p for p in (
     ProviderInfo("anthropic", "brickmagination.providers_anthropic:Anthropic", "Anthropic", "ANTHROPIC_API_KEY",
                  "https://platform.claude.com/settings/keys", "ANTHROPIC_BASE_URL", call_limit=128000),
     ProviderInfo("openai", "brickmagination.providers_openai:OpenAI", "OpenAI", "OPENAI_API_KEY",
-                 "https://platform.openai.com/api-keys", "OPENAI_BASE_URL", call_tokens=16384),
+                 "https://platform.openai.com/api-keys", "OPENAI_BASE_URL", call_tokens=16384,
+                 # the GPT-6 models need the Responses API for tool calling
+                 model_adapters=(("gpt-6", "brickmagination.providers_openai_responses:OpenAIResponses"),)),
     ProviderInfo("openai-compatible", "brickmagination.providers_openai:OpenAICompatible", "OpenAI-compatible endpoint",
-                 "OPENAI_API_KEY", "your endpoint's provider", "OPENAI_BASE_URL", call_tokens=16384, price_known=False),
+                 "OPENAI_COMPATIBLE_API_KEY", "your endpoint's provider", "OPENAI_COMPATIBLE_BASE_URL", call_tokens=16384,
+                 price_known=False),  # its own variables: the OpenAI key is never sent to a non-OpenAI host
     ProviderInfo("fireworks", "brickmagination.providers_openai:Fireworks", "Fireworks", "FIREWORKS_API_KEY",
                  "https://app.fireworks.ai/settings/users/api-keys", None, call_tokens=65536),  # docs: max_tokens may be up to the context window; thinking models need room
 )}
@@ -313,15 +414,17 @@ def provider_for(model: str) -> tuple[str, str]:
     if sep:
         raise ProviderError(f"unknown provider {head!r} in {model!r}. Known providers: {known}. (A model id that itself "
                             f"contains a colon needs a prefix, e.g. openai-compatible:{model}.)")
-    raise ProviderError(f"cannot tell which provider serves {model!r}. Write it as provider:model with one of: {known} "
-                        "(for example anthropic:claude-opus-5-5, or openai-compatible:<id> with OPENAI_BASE_URL set).")
+    raise UnknownModelError(f"cannot tell which provider serves {model!r}. Write it as provider:model with one of: {known} "
+                        "(for example anthropic:claude-opus-5-5, or openai-compatible:<id> with OPENAI_COMPATIBLE_BASE_URL set).")
 
 
 def _lenient(model: str) -> tuple[ProviderInfo | None, str]:
+    """(provider info, model id); (None, model) for a bare name no provider claims. A malformed spec (unknown provider prefix,
+    nothing after `provider:`) raises, so it is not silently priced and limited with defaults."""
     try:
         prov, name = provider_for(model)
         return PROVIDERS[prov], name
-    except ProviderError:
+    except UnknownModelError:
         return None, model
 
 
@@ -345,10 +448,12 @@ def call_token_limit(model: str) -> int | None:
 def missing_key_message(info: ProviderInfo) -> str:
     if info.name == "gemini":
         return MISSING_KEY_MESSAGE
-    extra = (f"\n  For a hosted router or local server also set {info.base_url_env} to its base URL." if info.name == "openai-compatible" else "")
+    extra = (f"\n  For a hosted router or local server also set {info.base_url_env} to its base URL (this is separate from "
+             "OPENAI_API_KEY: the OpenAI key is never sent to another host)." if info.name == "openai-compatible" else "")
     return (f"No {info.label} API key found.\n"
             f"  brickmagination needs the variable {info.key_env}, set in the environment or in a file named .env\n"
-            "  (in the folder you run brickmagination from, or in the project folder)."
+            "  (in the folder you run brickmagination from, or in the project folder; a base URL is honoured only from the "
+            "environment or the same file as the key)."
             f"{extra}\n  Get a key at {info.key_url}.\n  Run `brickmagination doctor` to check the rest of your setup.")
 
 
@@ -361,14 +466,19 @@ def rejected_key_message(info: ProviderInfo) -> str:
 
 
 def safe_model(model: str) -> str:
-    """The model spec as a folder-name piece (no colon or slash)."""
-    return re.sub(r"[^A-Za-z0-9._-]+", "-", model).strip("-")
+    """The model spec as one folder-name piece: letters, digits, dot, underscore and hyphen only; never empty, ".", ".." or
+    anything with a path separator."""
+    out = re.sub(r"[^A-Za-z0-9._-]+", "-", model).strip("-")
+    return out if out.strip(".") else "model"
 
 
 def make_provider(model: str, **kw) -> Provider:
     prov, name = provider_for(model)
     info = PROVIDERS[prov]
-    mod, _, cls = info.adapter.partition(":")
-    if prov == "openai" and name.startswith("gpt-6"):  # the GPT-6 models need the Responses API for tool calling
-        mod, cls = "brickmagination.providers_openai_responses", "OpenAIResponses"
-    return getattr(importlib.import_module(mod), cls)(name, **kw)
+    target = next((a for prefix, a in info.model_adapters if name.startswith(prefix)), info.adapter)
+    mod, _, cls = target.partition(":")
+    try:
+        adapter = getattr(importlib.import_module(mod), cls)
+    except (ImportError, AttributeError) as e:
+        raise ProviderError(f"the adapter for {prov!r} ({target}) could not be loaded: {e}") from e
+    return adapter(name, **kw)

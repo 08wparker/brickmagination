@@ -8,12 +8,14 @@ Neutral stop reasons returned in Turn.stop_reason: "STOP", "MAX_TOKENS" (incompl
 from __future__ import annotations
 
 import base64
-import json
 
-from .providers import (PROVIDERS, ApiKeyError, ProviderError, ToolCall, Turn, load_var, missing_key_message,
-                        rejected_key_message)
+from .providers import (EMPTY_NOTE, PROVIDERS, ApiKeyError, ProviderError, ToolCall, Turn, check_base_url, load_endpoint,
+                        missing_key_message, redact, rejected_key_message)
 from .providers_http import Transport, post_json
-from .providers_openai import DEFAULT_BASE_URL, EMPTY_NOTE, JSON_NOTE
+from .providers_openai import DEFAULT_BASE_URL, JSON_NOTE, parse_arguments
+
+
+MIN_OUTPUT_TOKENS = 16
 
 
 class OpenAIResponses:
@@ -27,10 +29,10 @@ class OpenAIResponses:
                  retries: int = 3, transport: Transport | None = None, reasoning: str | None = None):
         info = PROVIDERS[self.provider]
         self.info, self.model, self.reasoning = info, model, reasoning
-        self._key = api_key or load_var(info.key_env)
+        self._key, url = load_endpoint(info.key_env, info.base_url_env, api_key=api_key)
         if not self._key:
             raise ApiKeyError(missing_key_message(info))
-        self.base_url = (base_url or load_var(info.base_url_env) or DEFAULT_BASE_URL).rstrip("/")
+        self.base_url = check_base_url(base_url or url or DEFAULT_BASE_URL)
         self.timeout, self.retries = timeout, retries
         self._post = transport or post_json
 
@@ -64,7 +66,8 @@ class OpenAIResponses:
     def complete(self, system, messages, tools=None, *, max_output_tokens=16384, json_output=False,
                  deadline=None) -> Turn:
         body: dict = {"model": self.model, "instructions": system + (JSON_NOTE if json_output else ""),
-                      "input": self._input(messages), "max_output_tokens": max(16, max_output_tokens),
+                      "input": self._input(messages),
+                      "max_output_tokens": max(MIN_OUTPUT_TOKENS, max_output_tokens),  # the API's minimum is 16: lower is raised
                       "store": False, "include": ["reasoning.encrypted_content"]}
         if self.reasoning:
             body["reasoning"] = {"effort": self.reasoning}  # reasoning tokens count in usage.output_tokens
@@ -76,18 +79,17 @@ class OpenAIResponses:
                           deadline=deadline, label=self.model, secret=self._key,
                           auth_message=rejected_key_message(self.info))
         if data.get("error"):
-            raise ProviderError(f"{self.model}: {str(data['error'])[:1500]}")
+            raise ProviderError(f"{self.model}: {redact(str(data['error']), self._key)[:1500]}")
+        if data.get("status") in ("failed", "cancelled"):
+            raise ProviderError(f"{self.model}: the response {data['status']} without an error message")
         output = data.get("output") or []
         text, calls = [], []
         for item in output:
             if item.get("type") == "message":
                 text += [c.get("text", "") for c in item.get("content") or [] if c.get("type") == "output_text"]
             elif item.get("type") == "function_call":
-                try:
-                    args = json.loads(item.get("arguments") or "{}")
-                except json.JSONDecodeError:
-                    args = {}
-                calls.append(ToolCall(item.get("name", ""), args if isinstance(args, dict) else {}, item.get("call_id")))
+                args, err = parse_arguments(item.get("arguments"))
+                calls.append(ToolCall(item.get("name", ""), args, item.get("call_id"), err))
         u = data.get("usage") or {}
         reason = (data.get("incomplete_details") or {}).get("reason")
         stop = {"max_output_tokens": "MAX_TOKENS", "content_filter": "SAFETY"}.get(reason, (reason or "").upper()) \

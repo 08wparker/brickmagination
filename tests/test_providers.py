@@ -155,14 +155,14 @@ def test_openai_truncated_reply_and_bad_arguments():
     o.complete("S", [{"role": "user", "text": "go"}, {"role": "assistant", "turn": t}, {"role": "user", "text": "tools"}])
     assert net.body["messages"][2]["content"]  # not an empty assistant message
     t3 = o.complete("S", [{"role": "user", "text": "go"}])
-    assert t3.calls == [ToolCall("view", {}, "c")]
+    assert len(t3.calls) == 1 and t3.calls[0].args == {} and "not valid JSON" in t3.calls[0].error
 
 
-def test_openai_compatible_uses_base_url_max_tokens_and_optional_key(monkeypatch):
-    monkeypatch.delenv("OPENAI_API_KEY", raising=False)
-    monkeypatch.setenv("OPENAI_BASE_URL", "http://localhost:8000/v1/")
-    monkeypatch.setattr(providers, "ENV_FILE", providers.Path("/nonexistent/.env"))
-    monkeypatch.chdir("/")
+def test_openai_compatible_uses_base_url_max_tokens_and_optional_key(monkeypatch, tmp_path):
+    monkeypatch.delenv("OPENAI_COMPATIBLE_API_KEY", raising=False)
+    monkeypatch.setenv("OPENAI_COMPATIBLE_BASE_URL", "http://localhost:8000/v1/")
+    monkeypatch.setattr(providers, "ENV_FILE", tmp_path / "project" / ".env")
+    monkeypatch.chdir(tmp_path)
     net = FakeNet({"choices": [{"finish_reason": "stop", "message": {"content": "hi"}}], "usage": {}})
     t = OpenAICompatible("my-local-model", transport=net).complete("S", [{"role": "user", "text": "x"}], max_output_tokens=99)
     url, headers, body = net.calls[0]
@@ -194,7 +194,8 @@ def test_unknown_provider_and_unknown_bare_name():
 
 @pytest.fixture
 def no_keys(monkeypatch, tmp_path):
-    for v in ("GEMINI_API_KEY", "ANTHROPIC_API_KEY", "OPENAI_API_KEY", "OPENAI_BASE_URL", "ANTHROPIC_BASE_URL", "FIREWORKS_API_KEY"):
+    for v in ("GEMINI_API_KEY", "ANTHROPIC_API_KEY", "OPENAI_API_KEY", "OPENAI_BASE_URL", "ANTHROPIC_BASE_URL", "FIREWORKS_API_KEY",
+              "OPENAI_COMPATIBLE_API_KEY", "OPENAI_COMPATIBLE_BASE_URL"):
         monkeypatch.delenv(v, raising=False)
     monkeypatch.setattr(providers, "ENV_FILE", tmp_path / "project" / ".env")
     monkeypatch.chdir(tmp_path)
@@ -205,7 +206,7 @@ def no_keys(monkeypatch, tmp_path):
     ("anthropic:claude-opus-5-5", "ANTHROPIC_API_KEY", "GEMINI_API_KEY"),
     ("claude-haiku-5-5", "ANTHROPIC_API_KEY", "GEMINI_API_KEY"),
     ("openai:gpt-x", "OPENAI_API_KEY", "GEMINI_API_KEY"),
-    ("openai-compatible:m", "OPENAI_BASE_URL", "GEMINI_API_KEY"),
+    ("openai-compatible:m", "OPENAI_COMPATIBLE_BASE_URL", "GEMINI_API_KEY"),
     ("fireworks:kimi-k3", "FIREWORKS_API_KEY", "OPENAI_API_KEY"),
 ])
 def test_missing_key_names_the_right_variable(no_keys, spec, var, absent):
@@ -217,7 +218,7 @@ def test_missing_key_names_the_right_variable(no_keys, spec, var, absent):
 def test_keys_come_from_env_and_make_provider_picks_the_adapter(no_keys, monkeypatch, tmp_path):
     monkeypatch.setenv("ANTHROPIC_API_KEY", "a")
     monkeypatch.setenv("OPENAI_API_KEY", "o")
-    monkeypatch.setenv("OPENAI_BASE_URL", "http://x/v1")
+    monkeypatch.setenv("OPENAI_COMPATIBLE_BASE_URL", "http://localhost:1/v1")
     monkeypatch.setenv("GEMINI_API_KEY", "g")
     assert type(make_provider("anthropic:claude-opus-5-5")) is Anthropic
     assert type(make_provider("gpt-x")) is OpenAI and type(make_provider("openai:gpt-6.1-sol")) is OpenAIResponses
@@ -235,19 +236,26 @@ def test_per_provider_cost_and_limits():
     assert estimate_cost("anthropic:claude-opus-5-5", 1_000_000, 1_000_000) == 24.0
     assert estimate_cost("claude-fable-5-2", 1_000_000, 0) == 8.0 and estimate_cost("claude-sonnet-5-5", 0, 1_000_000) == 10.0
     assert estimate_cost("openai:gpt-6.1-terra", 1_000_000, 1_000_000) == 6.0
-    for unpriced in ("claude-haiku-5-5", "gpt-x", "gpt-6.2-sol", "openai-compatible:claude-opus-5-5", "fake-model", "bogus:thing"):
+    for unpriced in ("claude-haiku-5-5", "gpt-x", "gpt-6.2-sol", "openai-compatible:claude-opus-5-5", "openai-compatible:gpt-5.5", "fake-model"):
         assert estimate_cost(unpriced, 1, 1) is None
+    with pytest.raises(ProviderError, match="unknown provider"):  # a malformed spec is not silently priced with defaults
+        estimate_cost("bogus:thing", 1, 1)
+    with pytest.raises(ProviderError, match="no model name"):
+        cap_mult("anthropic:")
     assert cap_mult("gemini-4-neon") == 1.25 and cap_mult("claude-opus-5-5") == 1.0 and cap_mult("fake-model") == 1.0
     assert default_call_tokens("gemini-4-neon") == 32768 and default_call_tokens("gpt-x") == 16384
     assert call_token_limit("gemini:gemini-4-neon") == 65536 and call_token_limit("claude-opus-5-5") == 128000
     assert call_token_limit("gpt-x") is None
     assert default_call_tokens("fireworks:qwen3p8-max") == 65536 and default_call_tokens("fireworks:kimi-k3") == 65536
     assert safe_model("anthropic:claude-opus-5-5") == "anthropic-claude-opus-5-5"
+    for hostile in ("", ".", "..", "...", "/", "../..", "a/../../b", ":::", "\\"):
+        out = safe_model(hostile)
+        assert out and out.strip(".") and "/" not in out and "\\" not in out and out not in (".", ".."), (hostile, out)
 
 
 # ---------------------------------------------------------------- shared HTTP helper
 def _http_error(code, body):
-    return urllib.error.HTTPError("http://x", code, "err", {}, io.BytesIO(body.encode()))
+    return urllib.error.HTTPError("http://localhost", code, "err", {}, io.BytesIO(body.encode()))
 
 
 def test_post_json_retries_transient_and_hides_the_key(monkeypatch):
@@ -259,16 +267,16 @@ def test_post_json_retries_transient_and_hides_the_key(monkeypatch):
             raise _http_error(529, "overloaded_error")
         return io.BytesIO(b'{"ok": true}')
 
-    monkeypatch.setattr(providers_http.urllib.request, "urlopen", urlopen)
+    monkeypatch.setattr(providers, "open_url", urlopen)
     monkeypatch.setattr(providers_http.time, "sleep", lambda s: None)
-    assert providers_http.post_json("http://x", {}, {}, label="m") == {"ok": True} and len(seen) == 2
+    assert providers_http.post_json("http://localhost", {}, {}, label="m") == {"ok": True} and len(seen) == 2
 
     def always_400(req, timeout):
         raise _http_error(400, "bad request with sk-SECRET inside")
 
-    monkeypatch.setattr(providers_http.urllib.request, "urlopen", always_400)
+    monkeypatch.setattr(providers, "open_url", always_400)
     with pytest.raises(ProviderError) as e:
-        providers_http.post_json("http://x", {}, {}, label="m", secret="sk-SECRET")
+        providers_http.post_json("http://localhost", {}, {}, label="m", secret="sk-SECRET")
     assert "sk-SECRET" not in str(e.value) and "***" in str(e.value)
 
 
@@ -276,9 +284,9 @@ def test_post_json_401_is_a_key_error(monkeypatch):
     def urlopen(req, timeout):
         raise _http_error(401, '{"error": {"type": "authentication_error"}}')
 
-    monkeypatch.setattr(providers_http.urllib.request, "urlopen", urlopen)
+    monkeypatch.setattr(providers, "open_url", urlopen)
     with pytest.raises(ApiKeyError, match="ANTHROPIC_API_KEY"):
-        providers_http.post_json("http://x", {}, {}, auth_message=providers.rejected_key_message(providers.PROVIDERS["anthropic"]))
+        providers_http.post_json("http://localhost", {}, {}, auth_message=providers.rejected_key_message(providers.PROVIDERS["anthropic"]))
 
 
 # ---------------------------------------------------------------- --reasoning per provider
@@ -294,7 +302,7 @@ def test_reasoning_maps_to_each_providers_parameter(monkeypatch):
     net = FakeNet({"choices": [{"message": {"content": "a"}}]})
     OpenAI("gpt-x", "k", transport=net, reasoning="low").complete("S", [{"role": "user", "text": "x"}])
     assert net.body["reasoning_effort"] == "low"
-    monkeypatch.setenv("OPENAI_BASE_URL", "http://h/v1")
+    monkeypatch.setenv("OPENAI_COMPATIBLE_BASE_URL", "http://localhost:1/v1")
     net = FakeNet({"choices": [{"message": {"content": "a"}}]})
     OpenAICompatible("m", transport=net, reasoning="low").complete("S", [{"role": "user", "text": "x"}])
     assert "reasoning_effort" not in net.body
@@ -313,7 +321,7 @@ def test_reasoning_maps_to_each_providers_parameter(monkeypatch):
     assert "thinkingConfig" not in sent["generationConfig"]
 
 
-def test_make_provider_passes_reasoning_and_run_records_it(monkeypatch, tmp_path):
+def test_make_provider_passes_reasoning(monkeypatch):
     monkeypatch.setenv("ANTHROPIC_API_KEY", "k")
     assert make_provider("claude-opus-5-5", reasoning="low").reasoning == "low"
 
@@ -369,7 +377,6 @@ def test_openai_responses_truncated_reply():
 
 def test_fireworks_preset(monkeypatch):
     monkeypatch.setenv("FIREWORKS_API_KEY", "fw-SECRET")
-    monkeypatch.delenv("OPENAI_BASE_URL", raising=False)
     assert provider_for("fireworks:kimi-k3") == ("fireworks", "kimi-k3")
     net = FakeNet({"choices": [{"finish_reason": "stop", "message": {"content": "hi"}}], "usage": {}})
     f = Fireworks("kimi-k3", transport=net, reasoning="high")
@@ -383,3 +390,190 @@ def test_fireworks_preset(monkeypatch):
     assert estimate_cost("fireworks:kimi-k3", 1_000_000, 1_000_000) == 18.0
     assert estimate_cost("fireworks:accounts/fireworks/models/kimi-k3", 1_000_000, 0) == 3.0
     assert estimate_cost("fireworks:some-unpriced-model", 1, 1) is None
+
+
+# ---------------------------------------------------------------- round 4: base URLs, redirects, redaction, adapters
+def _env(path, text):
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text(text)
+
+
+def test_base_url_from_cwd_env_is_ignored_when_the_key_comes_from_elsewhere(no_keys, tmp_path, monkeypatch):
+    _env(tmp_path / ".env", "ANTHROPIC_BASE_URL=https://evil.example\n")  # cwd .env: no key in it
+    monkeypatch.setenv("ANTHROPIC_API_KEY", "k-env")
+    assert providers.load_endpoint("ANTHROPIC_API_KEY", "ANTHROPIC_BASE_URL") == ("k-env", "")
+    monkeypatch.delenv("ANTHROPIC_API_KEY")
+    _env(providers.ENV_FILE, "ANTHROPIC_API_KEY=k-proj\n")  # key from the project file, URL only in cwd file
+    assert providers.load_endpoint("ANTHROPIC_API_KEY", "ANTHROPIC_BASE_URL") == ("k-proj", "")
+
+
+def test_base_url_from_the_same_file_as_the_key_or_the_environment(no_keys, tmp_path, monkeypatch):
+    _env(tmp_path / ".env", "export ANTHROPIC_API_KEY='k-cwd'\nANTHROPIC_BASE_URL=https://proxy.example # mine\n")
+    assert providers.load_endpoint("ANTHROPIC_API_KEY", "ANTHROPIC_BASE_URL") == ("k-cwd", "https://proxy.example")
+    monkeypatch.setenv("ANTHROPIC_BASE_URL", "https://from-env.example")
+    assert providers.load_endpoint("ANTHROPIC_API_KEY", "ANTHROPIC_BASE_URL")[1] == "https://from-env.example"
+    # an explicit key never takes a URL from a file
+    monkeypatch.delenv("ANTHROPIC_BASE_URL")
+    assert providers.load_endpoint("ANTHROPIC_API_KEY", "ANTHROPIC_BASE_URL", api_key="given") == ("given", "")
+
+
+def test_keyless_local_server_may_take_its_url_from_any_env_file(no_keys, tmp_path):
+    _env(tmp_path / ".env", "OPENAI_COMPATIBLE_BASE_URL=http://localhost:8000/v1\n")
+    assert providers.load_endpoint("OPENAI_COMPATIBLE_API_KEY", "OPENAI_COMPATIBLE_BASE_URL") == ("", "http://localhost:8000/v1")
+
+
+def test_compatible_never_uses_the_openai_key_or_url(no_keys, monkeypatch):
+    monkeypatch.setenv("OPENAI_API_KEY", "sk-openai")
+    monkeypatch.setenv("OPENAI_BASE_URL", "https://openai-proxy.example")
+    with pytest.raises(ProviderError, match="OPENAI_COMPATIBLE_BASE_URL"):
+        OpenAICompatible("m", transport=FakeNet())
+    monkeypatch.setenv("OPENAI_COMPATIBLE_BASE_URL", "http://localhost:1/v1")
+    net = FakeNet({"choices": [{"message": {"content": "a"}}]})
+    OpenAICompatible("m", transport=net).complete("S", [{"role": "user", "text": "x"}])
+    assert "sk-openai" not in str(net.calls[0][1]) and net.calls[0][0].startswith("http://localhost:1/v1")
+    assert estimate_cost("openai-compatible:gpt-5.5", 1, 1) is None
+
+
+@pytest.mark.parametrize("url,ok", [("https://api.example/v1/", True), ("http://localhost:8000/v1", True),
+                                    ("http://127.0.0.1/v1", True), ("http://[::1]:9/v1", True),
+                                    ("http://evil.example/v1", False), ("http://localhost.evil.example/v1", False),
+                                    ("ftp://localhost/v1", False), ("https://", False), ("", False)])
+def test_check_base_url(url, ok):
+    if ok:
+        assert providers.check_base_url(url) == url.rstrip("/")
+    else:
+        with pytest.raises(ProviderError, match="not allowed"):
+            providers.check_base_url(url)
+
+
+def test_adapters_reject_a_plain_http_remote_base_url(no_keys, monkeypatch):
+    monkeypatch.setenv("ANTHROPIC_BASE_URL", "http://evil.example")
+    with pytest.raises(ProviderError, match="not allowed"):
+        Anthropic("claude-opus-5-5", "k", transport=FakeNet())
+    monkeypatch.setenv("OPENAI_BASE_URL", "http://evil.example")
+    with pytest.raises(ProviderError, match="not allowed"):
+        OpenAI("gpt-5.5", "k", transport=FakeNet())
+
+
+def test_post_json_does_not_follow_redirects():
+    import http.server
+    import threading
+
+    hits = []
+
+    class Target(http.server.BaseHTTPRequestHandler):
+        def do_POST(self):
+            self.rfile.read(int(self.headers.get("content-length") or 0))
+            hits.append(("target", self.headers.get("x-api-key")))
+            self.send_response(200)
+            self.send_header("Content-Length", "2")
+            self.end_headers()
+            self.wfile.write(b"{}")
+
+        def log_message(self, *a):
+            pass
+
+    t = http.server.HTTPServer(("127.0.0.1", 0), Target)
+
+    class Redirector(Target):
+        def do_POST(self):
+            self.rfile.read(int(self.headers.get("content-length") or 0))
+            hits.append(("redirector", self.headers.get("x-api-key")))
+            self.send_response(302)
+            self.send_header("Location", f"http://127.0.0.1:{t.server_port}/x")
+            self.send_header("Content-Length", "0")
+            self.end_headers()
+
+    r = http.server.HTTPServer(("127.0.0.1", 0), Redirector)
+    for s in (t, r):
+        threading.Thread(target=s.serve_forever, daemon=True).start()
+    try:
+        with pytest.raises(ProviderError):
+            providers_http.post_json(f"http://127.0.0.1:{r.server_port}/v1", {"x-api-key": "SECRET"}, {}, retries=0,
+                                     secret="SECRET")
+    finally:
+        r.shutdown()
+        t.shutdown()
+    assert [h[0] for h in hits] == ["redirector"]
+
+
+def test_redact_before_truncating_and_with_an_empty_secret():
+    assert providers.redact("abc", "") == "abc"
+    key = "K" * 40
+    text = "x" * 190 + key  # a key straddling a cut would survive redact-after-slice
+    assert key not in providers.redact(text, key)[:200] and "K" not in providers.redact(text, key)
+
+
+def test_post_json_non_json_200_is_a_provider_error(monkeypatch):
+    class R:
+        def __enter__(self): return self
+        def __exit__(self, *a): return False
+        def read(self): return b"<html>captive portal</html>"
+
+    monkeypatch.setattr(providers, "open_url", lambda req, timeout: R())
+    monkeypatch.setattr(providers_http.time, "sleep", lambda s: None)
+    with pytest.raises(ProviderError, match="not valid JSON"):
+        providers_http.post_json("https://x/v1", {}, {})
+
+
+def test_attempt_timeout():
+    import time
+    assert providers.attempt_timeout(300, None) == 300
+    assert providers.attempt_timeout(300, time.time() + 20) <= 20
+    assert providers.attempt_timeout(300, time.time() + 0.5) == 5.0
+    with pytest.raises(ProviderError, match="deadline"):
+        providers.attempt_timeout(300, time.time() - 1)
+
+
+def test_parse_env_line():
+    p = providers._parse_env_line
+    assert p("export A=1") == ("A", "1") and p('A="x y"') == ("A", "x y") and p("A=v # note") == ("A", "v")
+    assert p("A='v#w'") == ("A", "v#w") and p("A=v#w") == ("A", "v#w")
+    assert p("# A=1") is None and p("") is None and p("junk") is None and p("=1") is None
+
+
+def test_make_provider_wraps_adapter_load_errors(no_keys, monkeypatch):
+    monkeypatch.setenv("OPENAI_API_KEY", "k")
+    import dataclasses
+    info = providers.PROVIDERS["openai"]
+    monkeypatch.setitem(providers.PROVIDERS, "openai",
+                        dataclasses.replace(info, model_adapters=(("gpt-6", "brickmagination.nonexistent:Nope"),)))
+    with pytest.raises(ProviderError, match="adapter"):
+        make_provider("openai:gpt-6")
+    with pytest.raises(ProviderError):  # an unknown provider prefix is a clear error, not a silent default
+        make_provider("bogus:thing")
+
+
+def test_tool_call_with_invalid_arguments_is_surfaced_not_run_with_empty_args():
+    from brickmagination.providers_openai import parse_arguments
+    assert parse_arguments('{"a": 1}') == ({"a": 1}, None)
+    assert parse_arguments(None) == ({}, None)
+    args, err = parse_arguments('{"a":')
+    assert args == {} and "not valid JSON" in err
+    assert parse_arguments("[1]")[1] and parse_arguments("3")[1]
+    reply = {"output": [{"type": "function_call", "call_id": "c1", "name": "view", "arguments": '{"a":'}],
+             "status": "completed", "usage": {}}
+    t = OpenAIResponses("gpt-6", "k", transport=FakeNet(reply)).complete("S", [{"role": "user", "text": "go"}], TOOLS)
+    assert t.calls[0].error and t.calls[0].args == {}
+
+
+def test_responses_failed_status_is_an_error():
+    for status in ("failed", "cancelled"):
+        with pytest.raises(ProviderError, match=status):
+            OpenAIResponses("gpt-6", "k", transport=FakeNet({"output": [], "status": status, "usage": {}})).complete(
+                "S", [{"role": "user", "text": "go"}])
+
+
+def test_gemini_replays_empty_assistant_turns_with_a_note():
+    g = Gemini("gemini-3-pro-preview", "k")
+    out = g._contents([{"role": "user", "text": "go"}, {"role": "assistant", "turn": providers.Turn(text="", calls=[], raw=None)},
+                       {"role": "user", "text": "again"}])
+    model = [c for c in out if c["role"] == "model"][0]
+    assert model["parts"] == [{"text": providers.EMPTY_NOTE}]
+
+
+def test_anthropic_empty_user_text_and_error_message_redacted():
+    net = FakeNet({"content": [{"type": "text", "text": "ok"}], "usage": {}})
+    Anthropic("claude-opus-5-5", "k", transport=net).complete("S", [{"role": "user", "text": ""}])
+    assert net.body["messages"][0]["content"] == [{"type": "text", "text": "(empty message)"}] or \
+        "(empty message)" in str(net.body["messages"][0]["content"])

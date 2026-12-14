@@ -11,14 +11,13 @@ from __future__ import annotations
 
 import base64
 
-from .providers import (PROVIDERS, ApiKeyError, ProviderError, ToolCall, Turn, load_var, missing_key_message,
-                        rejected_key_message)
+from .providers import (EMPTY_NOTE, PROVIDERS, ApiKeyError, ProviderError, ToolCall, Turn, check_base_url, load_endpoint,
+                        missing_key_message, redact, rejected_key_message)
 from .providers_http import Transport, post_json
 
 API_VERSION = "2026-10-21"  # the anthropic-version header the current docs tell non-SDK callers to send
 DEFAULT_BASE_URL = "https://api.anthropic.com"
 JSON_NOTE = "\n\nReply with a single JSON object and nothing else (no code fence, no commentary)."
-EMPTY_NOTE = "(no output: the reply hit the output limit before producing anything)"
 STOPS = {"end_turn": "STOP", "stop_sequence": "STOP", "tool_use": "STOP", "pause_turn": "STOP", "max_tokens": "MAX_TOKENS",
          "refusal": "REFUSAL", "model_context_window_exceeded": "CONTEXT_EXCEEDED"}
 
@@ -33,10 +32,10 @@ class Anthropic:
                  reasoning: str | None = None):
         info = PROVIDERS["anthropic"]
         self.model, self.reasoning = model, reasoning
-        self._key = api_key or load_var(info.key_env)
+        self._key, url = load_endpoint(info.key_env, info.base_url_env, api_key=api_key)
         if not self._key:
             raise ApiKeyError(missing_key_message(info))
-        self.base_url = (base_url or load_var(info.base_url_env) or DEFAULT_BASE_URL).rstrip("/")
+        self.base_url = check_base_url(base_url or url or DEFAULT_BASE_URL)
         self.timeout, self.retries = timeout, retries
         self._post = transport or post_json
 
@@ -65,13 +64,17 @@ class Anthropic:
                 parts = [_image(*i) for i in m.get("images", [])]  # images first, as the vision docs recommend
                 if m.get("text"):
                     parts.append({"type": "text", "text": m["text"]})
+                if not parts:  # the API rejects an empty content list
+                    parts = [{"type": "text", "text": "(empty message)"}]
                 out.append({"role": "user", "content": parts})
             elif m["role"] == "assistant":
                 out.append({"role": "assistant", "content": self._assistant_blocks(m["turn"].raw)})
             else:  # tool results: one user message, every tool_result block, each holding its own text and images
                 blocks = []
                 for call, text, images in m["results"]:
-                    content = [{"type": "text", "text": text}, *(_image(*i) for i in images)] if images else text
+                    # an empty text block is rejected: with images and no text, send the images alone
+                    content = ([{"type": "text", "text": text}] if text else []) + [_image(*i) for i in images] \
+                        if images else (text or "(no output)")
                     blocks.append({"type": "tool_result", "tool_use_id": call.id, "content": content})
                 out.append({"role": "user", "content": blocks})
         return out
@@ -89,12 +92,15 @@ class Anthropic:
                           {"x-api-key": self._key, "anthropic-version": API_VERSION}, body,
                           timeout=self.timeout, retries=self.retries, deadline=deadline, label=self.model,
                           secret=self._key, auth_message=rejected_key_message(PROVIDERS["anthropic"]))
-        if data.get("type") == "error":
-            raise ProviderError(f"{self.model}: {str(data.get('error'))[:1500]}")
+        if data.get("type") == "error":  # an error object in a 200 reply (HTTP errors are raised by the transport)
+            err = data.get("error")
+            msg = err.get("message") if isinstance(err, dict) else err
+            raise ProviderError(f"{self.model}: {redact(str(msg), self._key)[:1500]}")
         content = data.get("content") or []
         text = "".join(b.get("text", "") for b in content if b.get("type") == "text")
         calls = [ToolCall(b["name"], b.get("input") or {}, b.get("id")) for b in content if b.get("type") == "tool_use"]
         u = data.get("usage") or {}
+        # input_tokens adds cache reads and writes at the full input price: a deliberately high estimate of cached prompts
         tin = sum(u.get(k) or 0 for k in ("input_tokens", "cache_creation_input_tokens", "cache_read_input_tokens"))
         sr = data.get("stop_reason") or ""
         return Turn(text, calls, tin, u.get("output_tokens") or 0, STOPS.get(sr, sr.upper()), content)

@@ -13,13 +13,12 @@ from __future__ import annotations
 import base64
 import json
 
-from .providers import (PROVIDERS, ApiKeyError, ProviderError, ToolCall, Turn, load_var, missing_key_message,
-                        rejected_key_message)
+from .providers import (EMPTY_NOTE, PROVIDERS, ApiKeyError, ProviderError, ToolCall, Turn, check_base_url, load_endpoint,
+                        missing_key_message, redact, rejected_key_message)
 from .providers_http import Transport, post_json
 
 DEFAULT_BASE_URL = "https://api.openai.com/v1"
 JSON_NOTE = "\n\nReply with a single JSON object and nothing else (no code fence, no commentary)."
-EMPTY_NOTE = "(no output: the reply hit the output limit before producing anything)"
 STOPS = {"stop": "STOP", "tool_calls": "STOP", "function_call": "STOP", "length": "MAX_TOKENS", "content_filter": "SAFETY"}
 
 
@@ -27,9 +26,21 @@ def _image_part(mime: str, data: bytes) -> dict:
     return {"type": "image_url", "image_url": {"url": f"data:{mime};base64,{base64.b64encode(data).decode()}"}}
 
 
+def parse_arguments(raw: str | None) -> tuple[dict, str | None]:
+    """(arguments, None), or ({}, a message for the model) when the arguments are not a JSON object (truncated or malformed)."""
+    try:
+        args = json.loads(raw or "{}")
+    except json.JSONDecodeError as e:
+        return {}, f"the tool call arguments were not valid JSON ({e}); call the tool again with a complete JSON object"
+    if not isinstance(args, dict):
+        return {}, "the tool call arguments must be a JSON object; call the tool again with one"
+    return args, None
+
+
 class OpenAI:
     provider = "openai"
     token_param = "max_completion_tokens"  # max_tokens is deprecated for OpenAI itself
+    default_base_url = DEFAULT_BASE_URL
     sends_reasoning = True  # reasoning_effort; a generic OpenAI-compatible server may reject it, so it never gets one
 
     def __init__(self, model: str, api_key: str | None = None, *, base_url: str | None = None, timeout: float = 900,
@@ -38,8 +49,8 @@ class OpenAI:
         info = PROVIDERS[self.provider]
         self.info, self.model = info, model
         self.reasoning = reasoning if self.sends_reasoning else None
-        self._key = api_key or load_var(info.key_env)
-        self.base_url = (base_url or load_var(info.base_url_env) or DEFAULT_BASE_URL).rstrip("/")
+        self._key, url = load_endpoint(info.key_env, info.base_url_env, api_key=api_key)
+        self.base_url = check_base_url(base_url or url or self.default_base_url)
         if not self._key and self.provider == "openai":
             raise ApiKeyError(missing_key_message(info))
         self.timeout, self.retries = timeout, retries
@@ -52,18 +63,21 @@ class OpenAI:
             if m["role"] == "user":
                 imgs = m.get("images", [])
                 if imgs:
-                    out.append({"role": "user", "content": [{"type": "text", "text": m.get("text") or ""},
-                                                            *(_image_part(*i) for i in imgs)]})
+                    text = [{"type": "text", "text": m["text"]}] if m.get("text") else []  # an empty text part is rejected
+                    out.append({"role": "user", "content": [*text, *(_image_part(*i) for i in imgs)]})
                 else:
                     out.append({"role": "user", "content": m.get("text") or ""})
             elif m["role"] == "assistant":
-                raw = m["turn"].raw or {}
-                msg: dict = {"role": "assistant", "content": raw.get("content") or None}
-                if raw.get("tool_calls"):
+                turn = m["turn"]
+                raw = turn.raw if isinstance(turn.raw, dict) else {}  # another provider's turn has no OpenAI-shaped raw
+                msg: dict = {"role": "assistant", "content": raw.get("content") or turn.text or None}
+                raw_calls = raw.get("tool_calls") or [
+                    {"id": c.id, "function": {"name": c.name, "arguments": json.dumps(c.args)}} for c in turn.calls]
+                if raw_calls:
                     msg["tool_calls"] = [{"id": c["id"], "type": "function",
                                           "function": {"name": c["function"]["name"],
                                                        "arguments": c["function"]["arguments"]}}
-                                         for c in raw["tool_calls"]]
+                                         for c in raw_calls]
                 elif not msg["content"]:
                     msg["content"] = EMPTY_NOTE  # a cut-off reply with nothing in it
                 out.append(msg)
@@ -91,17 +105,14 @@ class OpenAI:
                           retries=self.retries, deadline=deadline, label=self.model, secret=self._key,
                           auth_message=rejected_key_message(self.info))
         if data.get("error") and not data.get("choices"):
-            raise ProviderError(f"{self.model}: {str(data['error'])[:1500]}")
+            raise ProviderError(f"{self.model}: {redact(str(data['error']), self._key)[:1500]}")
         choice = (data.get("choices") or [{}])[0]
         msg = choice.get("message") or {}
         calls, raw_calls = [], []
         for c in msg.get("tool_calls") or []:
             fn = c.get("function") or {}
-            try:
-                args = json.loads(fn.get("arguments") or "{}")
-            except json.JSONDecodeError:
-                args = {}
-            calls.append(ToolCall(fn.get("name", ""), args if isinstance(args, dict) else {}, c.get("id")))
+            args, err = parse_arguments(fn.get("arguments"))
+            calls.append(ToolCall(fn.get("name", ""), args, c.get("id"), err))
             raw_calls.append({"id": c.get("id"), "function": {"name": fn.get("name", ""),
                                                               "arguments": fn.get("arguments") or "{}"}})
         text = msg.get("content") or ""
@@ -114,15 +125,17 @@ class OpenAI:
 class OpenAICompatible(OpenAI):
     """Any server that speaks Chat Completions at OPENAI_BASE_URL (a local server, a router). The key is optional."""
     provider = "openai-compatible"
+    default_base_url = ""
     token_param = "max_tokens"  # the older name, which local servers and routers implement
     sends_reasoning = False
 
     def __init__(self, model: str, api_key: str | None = None, *, base_url: str | None = None, **kw):
         info = PROVIDERS[self.provider]
-        if not (base_url or load_var(info.base_url_env)):
+        if not (base_url or load_endpoint(info.key_env, info.base_url_env, api_key=api_key)[1]):
             raise ApiKeyError(f"openai-compatible needs a base URL: set {info.base_url_env} (in the environment or .env) "
-                              "to the server's address, e.g. http://localhost:8000/v1. Also set OPENAI_API_KEY if it "
-                              "needs a key.")
+                              "to the server's address, e.g. http://localhost:8000/v1. Also set "
+                              f"{info.key_env} if it needs a key (a separate variable from OPENAI_API_KEY: the OpenAI key is "
+                              "never sent to another host).")
         super().__init__(model, api_key, base_url=base_url, **kw)
 
 
@@ -131,10 +144,11 @@ class Fireworks(OpenAICompatible):
     FIREWORKS_API_KEY. A bare name such as kimi-k3 means accounts/fireworks/models/kimi-k3. Not yet run live."""
     provider = "fireworks"
     BASE_URL = "https://api.fireworks.ai/inference/v1"
+    sends_reasoning = False  # explicit: Fireworks takes no reasoning_effort here
 
     def __init__(self, model: str, api_key: str | None = None, *, base_url: str | None = None, **kw):
         info = PROVIDERS[self.provider]
-        key = api_key or load_var(info.key_env)
+        key = load_endpoint(info.key_env, None, api_key=api_key)[0]
         if not key:
             raise ApiKeyError(missing_key_message(info))
         model = model if "/" in model else f"accounts/fireworks/models/{model}"

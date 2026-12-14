@@ -1,0 +1,183 @@
+{
+ "subject": "medieval castle",
+ "size_studs": {
+  "width": 18,
+  "depth": 16
+ },
+ "height_plates": 30,
+ "symmetry": "left-right",
+ "masses": [
+  {
+   "name": "grass_base",
+   "shape": "flat rectangular base of six 6x8 plates",
+   "size_studs": [
+    18,
+    16
+   ],
+   "height_plates": 1,
+   "colour": "green",
+   "position": "full ground footprint (x=0..17, z=0..15) providing a 1-stud grass border outside the inset curtain walls"
+  },
+  {
+   "name": "courtyard_floor",
+   "shape": "flat square plate with tile flagstones",
+   "size_studs": [
+    8,
+    8
+   ],
+   "height_plates": 1,
+   "colour": "tan",
+   "position": "centered inside the castle courtyard on top of the grass base (x=5..12, z=4..11)"
+  },
+  {
+   "name": "gate_road",
+   "shape": "flat square plate",
+   "size_studs": [
+    4,
+    4
+   ],
+   "height_plates": 1,
+   "colour": "tan",
+   "position": "leading through the gatehouse passage (x=7..10, z=12..15) to meet the courtyard floor"
+  },
+  {
+   "name": "front_left_tower",
+   "shape": "square block tower with crenellated parapet",
+   "size_studs": [
+    4,
+    4
+   ],
+   "height_plates": 22,
+   "colour": "light bluish gray",
+   "position": "front-left corner (x=0..3, z=12..15), standing on the grass base with a dark bluish gray base plinth and four corner merlons"
+  },
+  {
+   "name": "front_right_tower",
+   "shape": "square block tower with crenellated parapet",
+   "size_studs": [
+    4,
+    4
+   ],
+   "height_plates": 22,
+   "colour": "light bluish gray",
+   "position": "front-right corner (x=14..17, z=12..15), mirroring the front-left tower"
+  },
+  {
+   "name": "back_left_tower",
+   "shape": "square block tower with crenellated parapet",
+   "size_studs": [
+    4,
+    4
+   ],
+   "height_plates": 22,
+   "colour": "light bluish gray",
+   "position": "back-left corner (x=0..3, z=0..3), matching the front corner towers"
+  },
+  {
+   "name": "back_right_tower",
+   "shape": "square block tower with crenellated parapet",
+   "size_studs": [
+    4,
+    4
+   ],
+   "height_plates": 22,
+   "colour": "light bluish gray",
+   "position": "back-right corner (x=14..17, z=0..3), mirroring the back-left tower"
+  },
+  {
+   "name": "gatehouse",
+   "shape": "tall rectangular keep-style gatehouse with corbelled arch opening and battlements",
+   "size_studs": [
+    8,
+    4
+   ],
+   "height_plates": 25,
+   "colour": "light bluish gray",
+   "position": "centered on the front wall (x=5..12, z=12..15), rising taller than both the walls and corner towers with a central 4-stud-wide arched gate"
+  },
+  {
+   "name": "gatehouse_flagpole",
+   "shape": "slender round mast with projecting pennant",
+   "size_studs": [
+    2,
+    1
+   ],
+   "height_plates": 7,
+   "colour": "red",
+   "position": "centered on the gatehouse roof parapet (x=8..9, z=13), rising from height 23 plates to overall model height 30 plates"
+  },
+  {
+   "name": "front_wall_links",
+   "shape": "paired narrow curtain wall sections with merlons",
+   "size_studs": [
+    2,
+    2
+   ],
+   "height_plates": 16,
+   "colour": "light bluish gray",
+   "position": "two recessed 1x2-stud wall sections at x=4 and x=13 (z=13..14) joining the gatehouse to the front corner towers"
+  },
+  {
+   "name": "left_curtain_wall",
+   "shape": "thick wall with parapet walkway and outer battlements",
+   "size_studs": [
+    2,
+    8
+   ],
+   "height_plates": 16,
+   "colour": "light bluish gray",
+   "position": "connecting front-left and back-left towers along x=1..2, z=4..11, inset 1 stud from the outer tower face"
+  },
+  {
+   "name": "right_curtain_wall",
+   "shape": "thick wall with parapet walkway and outer battlements",
+   "size_studs": [
+    2,
+    8
+   ],
+   "height_plates": 16,
+   "colour": "light bluish gray",
+   "position": "connecting front-right and back-right towers along x=15..16, z=4..11, mirroring the left curtain wall"
+  },
+  {
+   "name": "back_curtain_wall",
+   "shape": "thick wall with parapet walkway and outer battlements",
+   "size_studs": [
+    10,
+    2
+   ],
+   "height_plates": 16,
+   "colour": "light bluish gray",
+   "position": "connecting back-left and back-right towers along x=4..13, z=1..2, inset 1 stud from the outer tower face"
+  },
+  {
+   "name": "courtyard_well",
+   "shape": "round stone well with flat water surface",
+   "size_studs": [
+    2,
+    2
+   ],
+   "height_plates": 4,
+   "colour": "dark bluish gray",
+   "position": "centered in the courtyard (x=8..9, z=6..7) on top of the tan courtyard floor"
+  },
+  {
+   "name": "courtyard_props",
+   "shape": "paired wooden barrels/crates and low wall steps",
+   "size_studs": [
+    6,
+    2
+   ],
+   "height_plates": 3,
+   "colour": "reddish brown",
+   "position": "arranged symmetrically along the inner back wall (z=3) inside the courtyard"
+  }
+ ],
+ "views": {
+  "front": "Symmetrical castle facade anchored by two 4x4 corner towers flanking narrow recessed curtain walls and a taller central gatehouse topped with a red pennant. A dark bluish gray stone plinth runs along the base, a 4-stud arched gate opening shows the tan road and courtyard beyond, and black arrow slits plus a red-and-yellow crest accent the upper gatehouse.",
+  "side": "Two projecting 4x4 crenellated corner towers bookend a lower, slightly recessed curtain wall topped with regular battlements and a dark bluish gray parapet trim, with the taller gatehouse and its red flag rising prominently on the front end.",
+  "top": "A complete square-walled fortress enclosure with four crenellated corner towers, a deeper central gatehouse, continuous parapet walkways around all four walls, and an open tan-and-stone courtyard containing a central round blue-water well and reddish brown courtyard supplies."
+ },
+ "target_parts": 152,
+ "notes": "Build the 18x16 green base from six 6x8 plates (3036), then lay a tan 8x8 plate (41539) in the courtyard and a tan 4x4 plate (3031) through the gate passage, adding a few dark bluish gray 2x2 tiles (3068b) as flagstones. Give all walls, towers, and gatehouse piers a 1-brick dark bluish gray foundation course before switching to light bluish gray stonework. Build each 4x4 corner tower 6 bricks tall using alternating pairs of 2x4 bricks (3001) with one course featuring a black 1x1 brick (3005) arrow slit on the outer face, capped by a dark bluish gray 4x4 plate (3031) and four 1x1 brick (3005) corner merlons. Build the side and back walls 4 bricks tall using 2x8 bricks (3007) and 2x10 bricks (3006), capped with dark bluish gray 2x8 (3034) and 2x10 (3832) parapet plates and evenly spaced 1x2 brick (3004) merlons along the outer edge. Form the gatehouse arch across the 4-stud opening (x=7..10) using two courses of 2x4 brick piers, then four 2x2 inverted 45 slopes (3660b) on course 3 to narrow the opening to 2 studs beneath a 2x8 brick (3007) lintel and reddish brown 1x2 plate portcullis accent; add twin black 1x1 arrow slits flanking a red/yellow royal crest on courses 5-6, top with a dark bluish gray 4x8 plate (3035), 1x2 merlons, and a central flagpole of two black 1x1 round bricks (3062b) with a red 1x2 plate (3023b) pennant. Detail the courtyard with a central 2x2 round brick (3941) well in dark bluish gray topped with a blue 2x2 round tile (14769), plus symmetrical reddish brown 1x1 round brick (3062b) barrels and 1x2 plates along the back wall."
+}

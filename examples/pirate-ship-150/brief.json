@@ -1,0 +1,117 @@
+{
+ "subject": "pirate ship without sails",
+ "size_studs": {
+  "width": 8,
+  "depth": 24
+ },
+ "height_plates": 24,
+ "symmetry": "left-right",
+ "masses": [
+  {
+   "name": "keel_and_lower_hull",
+   "shape": "tapered flat-bottomed hull widening via inverted 45 and 33 slopes from 4 studs at the keel to 8 studs at midships",
+   "size_studs": [
+    8,
+    18
+   ],
+   "height_plates": 7,
+   "colour": "black",
+   "position": "bottom centre spanning the main hull from front taper to stern overhang"
+  },
+  {
+   "name": "upper_hull_walls",
+   "shape": "straight-sided midship hull walls with a yellow trim stripe and dark bluish gray gunport accents",
+   "size_studs": [
+    8,
+    12
+   ],
+   "height_plates": 4,
+   "colour": "reddish brown",
+   "position": "midships above lower hull, heights 7 to 11 plates"
+  },
+  {
+   "name": "shaped_bow_and_bowsprit",
+   "shape": "stepped prow tapering from 8 studs to 2 studs with forward-raking inverted slopes and a stepped bowsprit extending 4 studs ahead",
+   "size_studs": [
+    8,
+    10
+   ],
+   "height_plates": 12,
+   "colour": "reddish brown",
+   "position": "front of ship from z=0 to z=10, rising from keel to bowsprit tip"
+  },
+  {
+   "name": "main_deck",
+   "shape": "flat recessed planked deck with a central dark bluish gray cargo grate",
+   "size_studs": [
+    6,
+    11
+   ],
+   "height_plates": 1,
+   "colour": "tan",
+   "position": "interior midships at height 7 plates"
+  },
+  {
+   "name": "deck_railings",
+   "shape": "perimeter bulwarks 1 stud thick topped with smooth tiles and small cannon muzzles poking through",
+   "size_studs": [
+    8,
+    11
+   ],
+   "height_plates": 4,
+   "colour": "black",
+   "position": "around port, starboard, and bow edges of the main deck, heights 8 to 12 plates"
+  },
+  {
+   "name": "stern_cabin",
+   "shape": "boxy raised aftcastle overhanging the stern slightly, with recessed yellow window panes framed by black and reddish brown pillars on the rear transom and sides",
+   "size_studs": [
+    8,
+    7
+   ],
+   "height_plates": 7,
+   "colour": "reddish brown",
+   "position": "rear of ship from z=17 to z=24, heights 8 to 15 plates"
+  },
+  {
+   "name": "poop_deck_and_stern_rail",
+   "shape": "flat upper stern deck bordered by a low tiled railing with a central yellow stern lantern on the back edge",
+   "size_studs": [
+    8,
+    7
+   ],
+   "height_plates": 4,
+   "colour": "tan",
+   "position": "top of stern cabin from z=17 to z=24, heights 15 to 19 plates"
+  },
+  {
+   "name": "foremast_stub",
+   "shape": "cylindrical stubby mast built from stacked 2x2 round bricks with black plate bands",
+   "size_studs": [
+    2,
+    2
+   ],
+   "height_plates": 13,
+   "colour": "reddish brown",
+   "position": "centred on forward deck at x centre, rising from deck height 8 to 21 plates"
+  },
+  {
+   "name": "mainmast_stub",
+   "shape": "taller cylindrical stubby mast built from stacked 2x2 round bricks with black plate bands and a flat cap",
+   "size_studs": [
+    2,
+    2
+   ],
+   "height_plates": 16,
+   "colour": "reddish brown",
+   "position": "centred on midship deck behind foremast, rising from deck height 8 to 24 plates"
+  }
+ ],
+ "views": {
+  "front": "Symmetrical V-shaped black and reddish brown prow flaring out from a 4-stud keel to an 8-stud beam, with a stepped bowsprit jutting forward at the centre, low black-and-brown railings flanking the deck, the elevated stern cabin peeking over the waist, and the two centred cylindrical mast stubs rising cleanly above.",
+  "side": "Classic pirate galleon silhouette without sails: a long raking bowsprit and upward-sweeping inverted-slope bow at the front, a lower waist with a continuous yellow stripe and dark gray gunports beneath a tiled deck railing, two stout vertical mast stubs (mainmast slightly taller than foremast), and a tall stern cabin at the rear featuring glowing yellow side windows, a stepped poop deck railing, and a stern lantern.",
+  "top": "Boat-shaped hull tapering sharply to a pointed bow and bowsprit at the front and squaring off at the wide stern; a recessed tan main deck with a dark gray hatch and two centred round mast stubs, framed by dark railings, stepping up to a tan poop deck bordered by a stern railing."
+ },
+ "target_parts": 152,
+ "notes": "Build a solid 4x14 keel core from black plates (3035, 3032) and flare the lower hull sides outward using black 2x2 and 2x1 inverted 45 slopes (3660b, 3665a) plus 3x2 inverted 33 slopes (3747b) at the bow and overhanging stern. Step the prow inward from 8 to 6 to 4 to 2 studs wide using reddish brown bricks and inverted slopes, extending a 4-stud stepped bowsprit forward with 3747b inverted slopes and reddish brown plates/cheese slopes (85984) plus a small yellow 1x1 accent at the figurehead position. Lay the tan main deck using 4x6 and 2x6 plates (3032, 3795) with a 2x2 dark bluish gray tiled/plated central hatch. Construct the waist hull in reddish brown with a 1-plate-thick yellow horizontal stripe, embedding black 1x1 round bricks (3062b) or dark bluish gray 1x1 bricks as four gunports (two per side). Top the 1-stud-thick deck railings with smooth black and reddish brown tiles (3069b, 2431, 6636). Build the stern cabin 6 plates high above the deck in reddish brown and black, leaving 1x1 and 1x2 window openings across the rear transom (three windows) and sides (two windows per side) filled with yellow 1x1 bricks/plates (3005, 3024) backed by solid interior bricks so the windows glow cleanly; cap the cabin with tan plates (3036) for the poop deck, a low tiled railing with cheese slope (54200) rear corners, and a stern lantern made of a black 1x1 round plate (6141), yellow 1x1 round brick (3062b), and black 1x1 round tile (98138). Anchor the two mast stubs into the deck using reddish brown 2x2 round bricks (3941) interleaved with black 2x2 round plates (18674) as iron hoops and topped with 2x2 round tiles (14769) or exposed studs for a broken-mast look."
+}

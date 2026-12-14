@@ -1,0 +1,117 @@
+{
+ "subject": "small pirate ship hull with raised stern",
+ "size_studs": {
+  "width": 6,
+  "depth": 14
+ },
+ "height_plates": 15,
+ "symmetry": "left-right",
+ "masses": [
+  {
+   "name": "keel_base",
+   "shape": "rectangular plate keel",
+   "size_studs": [
+    4,
+    8
+   ],
+   "height_plates": 1,
+   "colour": "black",
+   "position": "bottom centre (y=0..1, z=4..11)"
+  },
+  {
+   "name": "lower_hull",
+   "shape": "flared boat hull built from inverted 45 and 33 slopes widening from 4 to 6 studs with forward and rear overhangs",
+   "size_studs": [
+    6,
+    11
+   ],
+   "height_plates": 3,
+   "colour": "black",
+   "position": "above keel (y=1..4, z=2..12)"
+  },
+  {
+   "name": "main_deck",
+   "shape": "flat stepped deck plates forming the waist floor and hull stripe",
+   "size_studs": [
+    6,
+    11
+   ],
+   "height_plates": 1,
+   "colour": "tan",
+   "position": "on top of lower hull (y=4..5, z=2..12)"
+  },
+  {
+   "name": "waist_gunwales",
+   "shape": "left and right side walls with alternating gunport bricks capped by flat tiles",
+   "size_studs": [
+    6,
+    6
+   ],
+   "height_plates": 4,
+   "colour": "reddish brown",
+   "position": "midship left and right edges (y=5..9, z=4..9)"
+  },
+  {
+   "name": "deck_hatch",
+   "shape": "low square cargo hatch on the open waist",
+   "size_studs": [
+    2,
+    2
+   ],
+   "height_plates": 2,
+   "colour": "dark bluish gray",
+   "position": "centre of main deck (y=5..7, z=6..7)"
+  },
+  {
+   "name": "bow_and_bowsprit",
+   "shape": "tapered prow using sloped sides and a protruding 2-stud bowsprit with a gilded cheese-slope figurehead",
+   "size_studs": [
+    4,
+    4
+   ],
+   "height_plates": 4,
+   "colour": "reddish brown",
+   "position": "front of ship (y=5..9, z=0..3)"
+  },
+  {
+   "name": "stern_cabin",
+   "shape": "boxy raised stern castle two bricks tall with a forward cabin door and rear stern gallery windows",
+   "size_studs": [
+    6,
+    4
+   ],
+   "height_plates": 6,
+   "colour": "reddish brown",
+   "position": "rear of ship (y=5..11, z=10..13)"
+  },
+  {
+   "name": "quarterdeck",
+   "shape": "elevated rear deck plate over the stern cabin",
+   "size_studs": [
+    6,
+    4
+   ],
+   "height_plates": 1,
+   "colour": "tan",
+   "position": "top of stern cabin (y=11..12, z=10..13)"
+  },
+  {
+   "name": "stern_taffrail_and_lanterns",
+   "shape": "raised U-shaped quarterdeck railing with sloped side rails, yellow trim, and twin round stern lanterns",
+   "size_studs": [
+    6,
+    4
+   ],
+   "height_plates": 3,
+   "colour": "black",
+   "position": "top perimeter of quarterdeck (y=12..15, z=10..13)"
+  }
+ ],
+ "views": {
+  "front": "Symmetrical flared black lower hull tapering to a narrow reddish brown prow with a protruding bowsprit and yellow figurehead; tan deck edge and reddish brown gunwales visible behind, framed by the taller raised stern castle and twin yellow stern lanterns rising in the background.",
+  "side": "Classic stepped galleon silhouette with no sails: curved black lower hull overhanging at bow and stern, low midship waist with reddish brown bulwarks and dark gunports, forward protruding bowsprit, and a prominently raised stern castle topped by a sloped railing and rear lanterns.",
+  "top": "Boat-shaped outline tapering from 6 studs midship to 2 studs at the bowsprit; visible tan waist deck with a central dark bluish gray cargo hatch, black-capped gunwales, and the elevated tan quarterdeck surrounded by a dark taffrail and yellow corner lanterns at the stern."
+ },
+ "target_parts": 54,
+ "notes": "Build the hull bottom from a black 4x8 plate (3035) surrounded by black inverted 45 slopes (3660b, 3665a) along the sides and stern plus an inverted 33 3x2 slope (3747b) for the raked bow, filled inside with a 2x6 brick (2456) for rigidity. Lock the hull together with a tan 6x8 plate (3036) and 2x4 plates (3020) so the tan edge forms a light waterline planking band. Build the waist gunwales from reddish brown 1x2 bricks (3004) alternating with black 1x1 bricks (3005) for gunports, capped with black 1x4/1x6 tiles (2431, 6636), and place a 2x2 dark bluish gray plate (3022) and reddish brown 2x2 tile (3068b) in the waist as a cargo hatch. Shape the bow with reddish brown 45 slopes (3040b), a protruding 2x4 plate bowsprit (3020), and a yellow 1x2 cheese slope (85984) as a figurehead. Build the raised stern two bricks high with reddish brown 1x4 bricks (3010), a black 1x2 brick (3004) cabin door facing the waist, and yellow 1x1 bricks (3005) and a yellow 1x4 plate (3710) across the transom for stern windows. Cap with a tan 4x6 plate (3032) quarterdeck, black tiles and cheese slopes (85984) for the stepped railings, and twin stern lanterns stacked from yellow 1x1 round bricks (3062b) topped with black 1x1 round plates (6141)."
+}

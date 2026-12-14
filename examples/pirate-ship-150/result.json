@@ -1,0 +1,28 @@
+{
+ "model": "gemini-4-neon",
+ "prompt": "a pirate ship with no sails, about 150 pieces: shaped bow, deck with railing, stern cabin with windows, two mast stubs",
+ "valid": true,
+ "parts": 166,
+ "components": 1,
+ "versions": 3,
+ "turns": 7,
+ "input_tokens": 171179,
+ "output_tokens": 75891,
+ "est_cost_usd": 1.6519,
+ "est_cost_capped_basis_usd": 1.7803,
+ "seconds": 708.4,
+ "stop_reason": "finished",
+ "caps": {
+  "max_turns": 40,
+  "max_cost_usd": 5.0,
+  "max_total_tokens": null,
+  "wall_clock_s": 3600.0,
+  "max_output_tokens": 250000,
+  "max_renders": 30
+ },
+ "instructions": {
+  "pages": 31,
+  "steps": 30,
+  "seconds": 1969.1
+ }
+}

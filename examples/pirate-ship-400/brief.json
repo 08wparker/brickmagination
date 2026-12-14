@@ -1,0 +1,150 @@
+{
+ "subject": "Pirate ship without sails",
+ "size_studs": {
+  "width": 14,
+  "depth": 36
+ },
+ "height_plates": 48,
+ "symmetry": "left-right",
+ "masses": [
+  {
+   "name": "tapered keel",
+   "shape": "stepped rectangular beam tapering at bow and stern",
+   "size_studs": [
+    4,
+    20
+   ],
+   "height_plates": 3,
+   "colour": "black",
+   "position": "bottom center, running fore to aft beneath the hull"
+  },
+  {
+   "name": "lower hull",
+   "shape": "flared boat hull built with inverted slopes stepping out from 4 to 10 studs wide",
+   "size_studs": [
+    10,
+    24
+   ],
+   "height_plates": 6,
+   "colour": "reddish brown",
+   "position": "above the keel, widening smoothly along port and starboard"
+  },
+  {
+   "name": "mid hull and gun deck",
+   "shape": "full-beam hull sides with recessed gun ports and yellow accent stripe",
+   "size_studs": [
+    12,
+    26
+   ],
+   "height_plates": 9,
+   "colour": "black",
+   "position": "above lower hull from bow shoulder to stern transom"
+  },
+  {
+   "name": "cannons",
+   "shape": "eight small horizontal cylindrical barrels (four per side) projecting through gun ports",
+   "size_studs": [
+    14,
+    14
+   ],
+   "height_plates": 3,
+   "colour": "dark bluish gray",
+   "position": "mounted inside the midship gun ports along both port and starboard sides"
+  },
+  {
+   "name": "shaped bow and bowsprit",
+   "shape": "pointed stepped prow built with inverted slopes and cheese slopes, topped with a short angled bowsprit stub",
+   "size_studs": [
+    8,
+    10
+   ],
+   "height_plates": 18,
+   "colour": "reddish brown",
+   "position": "front center, tapering to 2 studs wide at the stem and extending forward"
+  },
+  {
+   "name": "forecastle deck",
+   "shape": "raised forward platform with low side bulwarks and stairs down to main deck",
+   "size_studs": [
+    10,
+    6
+   ],
+   "height_plates": 6,
+   "colour": "tan",
+   "position": "front section above the bow hull, behind the prow"
+  },
+  {
+   "name": "main deck and railings",
+   "shape": "planked center deck framed by tile-capped bulwark walls, hatch grate, capstan, and cargo crates",
+   "size_studs": [
+    12,
+    16
+   ],
+   "height_plates": 5,
+   "colour": "tan",
+   "position": "midship above the gun deck, between forecastle and stern cabin"
+  },
+  {
+   "name": "captains cabin",
+   "shape": "enclosed multi-window stern superstructure with rear gallery, yellow trim, and side openings",
+   "size_studs": [
+    12,
+    10
+   ],
+   "height_plates": 9,
+   "colour": "reddish brown",
+   "position": "rear section above the aft hull, rising one level above the main deck"
+  },
+  {
+   "name": "poop deck and stern rail",
+   "shape": "elevated upper stern deck with surrounding railing, ships wheel, rear lantern, and access steps",
+   "size_studs": [
+    10,
+    8
+   ],
+   "height_plates": 5,
+   "colour": "black",
+   "position": "directly atop the captains cabin at the back of the ship"
+  },
+  {
+   "name": "foremast stub",
+   "shape": "slim 1x1 cylindrical mast column on a small 2x2 collar",
+   "size_studs": [
+    2,
+    2
+   ],
+   "height_plates": 21,
+   "colour": "reddish brown",
+   "position": "centerline on the forward deck behind the forecastle"
+  },
+  {
+   "name": "mainmast stub",
+   "shape": "tall 2x2 cylindrical lower mast tapering to a 1x1 upper stub with slim plate crossbar detail",
+   "size_studs": [
+    2,
+    2
+   ],
+   "height_plates": 29,
+   "colour": "reddish brown",
+   "position": "centerline in the middle of the main deck"
+  },
+  {
+   "name": "mizzenmast stub",
+   "shape": "slim 1x1 cylindrical rear mast column",
+   "size_studs": [
+    2,
+    2
+   ],
+   "height_plates": 15,
+   "colour": "reddish brown",
+   "position": "centerline on the elevated poop deck"
+  }
+ ],
+ "views": {
+  "front": "V-shaped tapered hull widening smoothly from a narrow black keel through reddish brown inverted slopes to a black gun-deck hull with yellow trim, pointed prow with yellow figurehead accent and short forward bowsprit, cannon muzzles peeking out on both sides, and three aligned slim mast stubs rising along the centerline.",
+  "side": "Classic galleon silhouette with a curved bow rising to a forecastle, a lower midship waist lined with four evenly spaced gun ports and dark bluish gray cannons along a yellow stripe, and a stepped two-tier stern featuring a windowed captains cabin, elevated poop deck railing, stern lantern, and three slim vertical mast stubs of staggered heights.",
+  "top": "Elongated teardrop footprint tapering sharply at the bow and gently at the square-framed stern transom, showing tan planked decks broken up by a dark bluish gray deck grate, stairs, capstan, cargo crates, ships wheel on the poop deck, and the three small circular mast footprints along the centerline."
+ },
+ "target_parts": 400,
+ "notes": "Build the keel from black plates and bricks, then step outward symmetrically with reddish brown inverted slopes (3660b, 3665a, 3747b) and plates to form a solid, curved lower hull. Use black bricks with a continuous yellow plate stripe for the mid-hull walls, leaving four 2-stud-wide recessed gun ports per side framed with red or reddish brown plates; assemble eight cannons from dark bluish gray 1x2 bricks or 1x1 round bricks (3062b) resting on black/reddish brown plate carriages so muzzles protrude slightly. Shape the bow by stepping plates inward to a 2-stud stem with inverted 33 and 45 slopes underneath, a yellow/white brick figurehead accent, and a short stepped bowsprit of black plates and cheese slopes. Tile the tan main deck partially with reddish brown and tan tiles for plank texture, leaving studs for deck details: a central cargo grate (dark bluish gray 1x2 plates/tiles), capstan (2x2 round brick 3941 + 1x1 plates), small reddish brown crates, and stepped brick stairs leading up to both the forecastle and stern. Build the captains cabin with reddish brown and black walls, yellow trim plates, and recessed rear/side windows using white and light bluish gray 1x1 plates and bricks framed by 1x1 pillars, crowned by a black-and-reddish-brown railed poop deck with a small helm wheel assembly and a yellow round 1x1 stern lantern. Construct the three mast stubs strictly slim using 1x1 round bricks (3062b) for the foremast and mizzenmast and 2x2 round bricks (3941) tapering to 1x1 round bricks for the taller mainmast, anchored cleanly into the deck structure so they never resemble wide barrels or funnels."
+}

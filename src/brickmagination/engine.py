@@ -85,16 +85,26 @@ def stats(model) -> dict:
 # Environment variables a build subprocess may see when scrubbed. Everything else (credentials, DATABASE_URL, SSH_AUTH_SOCK,
 # PYTHONPATH/PYTHONSTARTUP, cloud profiles, ...) is dropped. HOME and XDG_* are needed because bricknet looks for its collision
 # meshes in platformdirs.user_data_dir("bricknet") unless BRICKNET_DATA says where they are.
-SAFE_ENV = frozenset({"PATH", "HOME", "USER", "LOGNAME", "LANG", "LANGUAGE", "TMPDIR", "TEMP", "TMP", "TZ", "SHELL",
+SAFE_ENV = frozenset({"SYSTEMROOT", "SystemRoot", "XDG_RUNTIME_DIR", "WAYLAND_DISPLAY", "PATH", "HOME", "USER", "LOGNAME", "LANG", "LANGUAGE", "TMPDIR", "TEMP", "TMP", "TZ", "SHELL",
                       "XDG_DATA_HOME", "XDG_DATA_DIRS", "XDG_CACHE_HOME", "XDG_CONFIG_HOME",
                       "DISPLAY", "BRICKNET_DATA", "BRICKNET_CATALOG", "BRICKAGENT_SET", "LPUB3D_BIN"})
 SAFE_ENV_PREFIXES = ("LC_", "BRICKMAGINATION_")
+# Only for the booklet subprocess, which starts LPub3D (a Qt application, possibly a custom build via LPUB3D_BIN that needs its
+# libraries found). Model-script runs do not get these.
+TOOL_ENV = frozenset({"LD_LIBRARY_PATH"})
+TOOL_ENV_PREFIXES = ("QT_", "DYLD_")
 
 
-def scrubbed_env(environ=None) -> dict[str, str]:
-    """The allowlisted subset of `environ` (default os.environ) for running model-written code."""
+def scrubbed_env(environ=None, *, for_tools: bool = False) -> dict[str, str]:
+    """The allowlisted subset of `environ` (default os.environ) for running model-written code.
+
+    for_tools=True also passes the library and Qt variables a GUI tool (LPub3D) may need."""
     environ = os.environ if environ is None else environ
-    return {k: v for k, v in environ.items() if k in SAFE_ENV or k.startswith(SAFE_ENV_PREFIXES)}
+    names, prefixes = set(SAFE_ENV), SAFE_ENV_PREFIXES
+    if for_tools:
+        names |= TOOL_ENV
+        prefixes = prefixes + TOOL_ENV_PREFIXES
+    return {k: v for k, v in environ.items() if k in names or k.startswith(prefixes)}
 
 
 _MARK = "BRICKMAGINATION_REPORT:"

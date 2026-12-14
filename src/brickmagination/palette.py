@@ -21,7 +21,7 @@ def load_config(path: str | Path | None = None) -> dict:
     if path:
         with open(path, "rb") as f:
             return tomllib.load(f)
-    return tomllib.loads(resources.files(__package__).joinpath("data", DEFAULT_CONFIG_NAME).read_text("utf-8"))
+    return tomllib.loads(resources.files("brickmagination").joinpath("data", DEFAULT_CONFIG_NAME).read_text("utf-8"))
 
 
 def build_palette(

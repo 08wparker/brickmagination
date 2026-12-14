@@ -85,6 +85,34 @@ def test_allowed_script_passes():
     "import brickagent as _p",
     "from brickagent.sys import modules",
     "from brickagent import Assembly as open",
+    # star imports, and bare names that are banned attributes elsewhere
+    "from brickagent import *",
+    "from brickagent.catalog import *\nPath('/etc/hosts')",
+    "from math import *",
+    "from brickagent import *\nwrite(m, '/tmp/x.mpd')",
+    "w = write",
+    "x = Path('/etc/hosts')",
+    "x = json",
+    # another module reached through an allowed one
+    "import typing\nx = typing.operator.attrgetter('__builtins__')(typing)",
+    "import typing as t\nx = t.operator",
+    "import typing\nt = typing\nx = t.operator",
+    "from typing import operator",
+    "import dataclasses\nx = dataclasses.sys",
+    "import dataclasses\nx = dataclasses.inspect",
+    "import collections\nx = collections.sys",
+    "from operator import attrgetter",
+    "attrgetter('x')",
+    "x = brickagent.catalog.os",
+    "from brickagent import catalog\nx = catalog.os",
+    "import dataclasses\ndataclasses.make_dataclass('X', ['a'])",
+    "from dataclasses import make_dataclass",
+    # frames and globals reached without dunders
+    "g = (i for i in [1])\nx = g.gi_frame.f_builtins['open']",
+    "x = g.gi_frame",
+    "x = fr.f_globals",
+    "x = fr.f_back",
+    "help()",
 ])
 def test_rejected(code):
     v = check_source("import brickagent\n" + code)
@@ -181,3 +209,66 @@ def test_scrubbed_run_still_finds_meshes_and_ignores_a_shadowing_module(tmp_path
     r = run_build_script(tmp_path / "s.py", tmp_path / "palette.json", cwd=tmp_path)
     assert r.exit_code == 0, r.stderr
     assert r.report["ok"]
+
+
+def test_a_dict_copy_or_a_random_random_is_still_fine():
+    ok = "import random\nimport collections\nd = {}\ne = d.copy()\nr = random.random()\nc = collections.abc.Mapping\n"
+    assert check_source("import brickagent\n" + ok) == []
+
+
+def _allowed_module_names():
+    import pkgutil
+
+    import brickagent
+    from brickmagination.guard import module_allowed
+
+    names = ["math", "itertools", "functools", "random", "dataclasses", "typing", "collections", "collections.abc",
+             "brickmagination.kit", "brickagent"]
+    for m in pkgutil.walk_packages(brickagent.__path__, "brickagent."):
+        names.append(m.name)
+    return [n for n in names if module_allowed(n)]
+
+
+def test_no_allowed_module_hands_out_another_module():
+    """Every module object an allowed module holds that is outside the allowlist is rejected when reached through it."""
+    import importlib
+    from types import ModuleType
+
+    from brickmagination.guard import module_allowed
+
+    checked = 0
+    for name in _allowed_module_names():
+        try:
+            mod = importlib.import_module(name)
+        except ImportError:
+            continue
+        for attr, val in vars(mod).items():
+            if not isinstance(val, ModuleType) or module_allowed(val.__name__) or attr.startswith("_"):
+                continue
+            checked += 1
+            assert check_source(f"import {name} as m\nx = m.{attr}\n"), f"{name}.{attr} -> {val.__name__}"
+            assert check_source(f"from {name} import {attr}\n"), f"from {name} import {attr}"
+    assert checked > 10  # typing, dataclasses, collections, kit and brickagent's submodules re-export plenty
+
+
+def test_no_allowed_callable_takes_a_path_to_write_to():
+    """brickagent functions that take a destination (write(model, path), view(model, out)) must all be rejected."""
+    import inspect
+
+    import brickagent
+
+    names = {"path", "out", "file", "filename", "dest", "fp", "target_path", "out_path"}
+    for n, f in vars(brickagent).items():
+        if n.startswith("_") or not inspect.isfunction(f) or f.__module__.split(".")[0] != "brickagent":
+            continue
+        if names & set(inspect.signature(f).parameters):
+            assert check_source(f"from brickagent import {n}\n"), n
+            assert check_source(f"import brickagent\nbrickagent.{n}\n"), n
+
+
+def test_every_example_build_script_passes_the_guard():
+    from pathlib import Path
+
+    root = Path(__file__).resolve().parents[1] / "examples"
+    for f in sorted(root.glob("*/build.py")) if root.exists() else []:
+        assert check_file(f) is None, f  # a generated join script is accepted by check_file, with its modules checked

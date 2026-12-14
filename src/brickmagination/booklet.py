@@ -54,7 +54,7 @@ def make_booklet(run: str | Path, title: str | None = None, reference: str | Pat
     problem = check_file(d / "build.py")  # model-written script: same static check as before any other run
     if problem:
         raise RuntimeError("instructions not made: " + problem)
-    env = scrubbed_env()
+    env = scrubbed_env(for_tools=True)
     env["BRICKAGENT_SET"] = str(d / "palette.json")
     # -I: the run folder is the cwd and holds model-written files; isolated mode keeps it (and PYTHON* variables) off sys.path
     try:

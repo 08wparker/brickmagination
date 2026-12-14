@@ -1,5 +1,5 @@
 from brickagent import Assembly
-from brickmagination.kit import put, footprint
+from brickmagination.kit import stack, put, footprint
 
 SECTIONS = []
 def section(f):
@@ -871,15 +871,15 @@ def stern_cabin_poop_deck_and_lanterns(m):
     put(m, "3022", 10, 52, 36, rot=0, color=BK)             # flagstaff pedestal z=52..53, x=10..11
     fcur = put(m, "18674", 10, 52, 37, rot=90, color=BK)    # rotated 90 so attached flag streams aft (+Z) with mainmast pennant!
     for _ in range(4):
-        fcur = m.attach("3062b", to=_conn(fcur, ("stud", "open"), 0), by=("tube", 0), color=BK)
+        fcur = stack(m, "3062b", fcur, onto_index=0, by=("tube", 0), color=BK)
     # Sleek 1-stud-thin pirate flag streaming aft (+Z) above central lantern
-    fb = m.attach("3710", to=_conn(fcur, ("stud", "open"), 0), by=("hole", 0), color=BK)
-    m0 = m.attach("3024", to=_conn(fb, ("stud", "open"), 0), by=("hole", 0), color=BK)
-    m.attach("3024", to=_conn(fb, ("stud", "open"), 1), by=("hole", 0), color=RD)
-    m.attach("3024", to=_conn(fb, ("stud", "open"), 2), by=("hole", 0), color=WH)
-    m.attach("3024", to=_conn(fb, ("stud", "open"), 3), by=("hole", 0), color=RD)
-    ft = m.attach("3710", to=_conn(m0, ("stud", "open"), 0), by=("hole", 0), color=BK)
-    m.attach("6141", to=_conn(ft, ("stud", "open"), 0), by=("tube", 0), color=YL)
+    fb = stack(m, "3710", fcur, onto_index=0, by=("hole", 0), color=BK)
+    m0 = stack(m, "3024", fb, onto_index=0, by=("hole", 0), color=BK)
+    stack(m, "3024", fb, onto_index=1, by=("hole", 0), color=RD)
+    stack(m, "3024", fb, onto_index=2, by=("hole", 0), color=WH)
+    stack(m, "3024", fb, onto_index=3, by=("hole", 0), color=RD)
+    ft = stack(m, "3710", m0, onto_index=0, by=("hole", 0), color=BK)
+    stack(m, "6141", ft, onto_index=0, by=("tube", 0), color=YL)
 
     # POOP DECK TAN PLANKING (z=47..53, x=5..16, lvl=36)
     for x in (5, 6, 7, 8, 9, 12, 13, 14, 15, 16):
@@ -888,12 +888,6 @@ def stern_cabin_poop_deck_and_lanterns(m):
 
 
 
-def _conn(occ, names, idx=0):
-    for n in names:
-        c = getattr(occ, n, None)
-        if c is not None and len(c) > idx:
-            return c[idx]
-    raise RuntimeError(f"No connector {names}[{idx}] on {occ}")
 
 
 def _add_lower_yard(m, zm, lvl, half_arm_len, tile_len):
@@ -936,7 +930,6 @@ def _add_crows_nest(m, zm, lvl):
 
 def _add_upper_mast(m, zm, nest_floor_lvl, lower_cnt, upper_cnt, upper_arm_len, has_pennant=False):
     """Centered slim 1x1 round-brick upper mast mounted via 18674 jumper inside crow's nest, with smooth capped bare black upper yard."""
-    import inspect
     TN = "tan"
     BK = "black"
     YL = "yellow"
@@ -946,34 +939,31 @@ def _add_upper_mast(m, zm, nest_floor_lvl, lower_cnt, upper_cnt, upper_arm_len, 
     cur = put(m, "18674", 10, zm, nest_floor_lvl + 1, rot=0, color=TN)
     # Stack lower_cnt 1x1 round bricks (3062b) up to upper yard
     for _ in range(lower_cnt):
-        cur = m.attach("3062b", to=_conn(cur, ("stud", "open"), 0), by=("tube", 0), color=TN)
+        cur = stack(m, "3062b", cur, onto_index=0, by=("tube", 0), color=TN)
 
     # Upper bare black yard centered on 1x1 mast + smooth black cap tiles on inner arms
-    yard_core = m.attach("3623", to=_conn(cur, ("stud", "open"), 0), by=("hole", 1), color=BK)
+    yard_core = stack(m, "3623", cur, onto_index=0, by=("hole", 1), color=BK)
     arm_pid = {8: "3460", 6: "3666", 4: "3710"}[upper_arm_len]
-    left_arm = m.attach(arm_pid, to=_conn(yard_core, ("stud", "open"), 0), by=("hole", upper_arm_len - 1), color=BK)
-    right_arm = m.attach(arm_pid, to=_conn(yard_core, ("stud", "open"), 2), by=("hole", 0), color=BK)
+    left_arm = stack(m, arm_pid, yard_core, onto_index=0, by=("hole", upper_arm_len - 1), color=BK)
+    right_arm = stack(m, arm_pid, yard_core, onto_index=2, by=("hole", 0), color=BK)
     # Cap inner portion of each upper yardarm with sleek black tiles (leaves slim 1-plate tips!)
     cap_map = {8: ("6636", 6), 6: ("2431", 4), 4: ("63864", 3)}
     cap_pid, cap_len = cap_map[upper_arm_len]
-    m.attach(cap_pid, to=_conn(left_arm, ("stud", "open"), upper_arm_len - 1), by=("hole", cap_len - 1), color=BK)
-    m.attach(cap_pid, to=_conn(right_arm, ("stud", "open"), 0), by=("hole", 0), color=BK)
+    stack(m, cap_pid, left_arm, onto_index=upper_arm_len - 1, by=("hole", cap_len - 1), color=BK)
+    stack(m, cap_pid, right_arm, onto_index=0, by=("hole", 0), color=BK)
 
     # Continue slim upper mast from center stud (stud[1]) of yard_core
     cur = yard_core
     for i in range(upper_cnt):
-        cur = m.attach("3062b", to=_conn(cur, ("stud", "open"), 1 if i == 0 else 0), by=("tube", 0), color=TN)
+        cur = stack(m, "3062b", cur, onto_index=1 if i == 0 else 0, by=("tube", 0), color=TN)
 
     if has_pennant:
         # Red-and-black top pennant streaming aft (+Z) from mainmast top
-        sig = inspect.signature(m.attach).parameters
-        rot_kw = next((k for k in ("rotate", "rot", "angle", "rotation", "yaw", "turn", "deg") if k in sig), None)
-        kw = {rot_kw: 270} if rot_kw else {}
-        p1 = m.attach("3710", to=_conn(cur, ("stud", "open"), 0), by=("hole", 0), color=BK, **kw)
-        m.attach("63864", to=_conn(p1, ("stud", "open"), 1), by=("hole", 0), color=RD)
-        m.attach("6141", to=_conn(p1, ("stud", "open"), 0), by=("tube", 0), color=YL)
+        p1 = stack(m, "3710", cur, onto_index=0, by=("hole", 0), color=BK, yaw=270)
+        stack(m, "63864", p1, onto_index=1, by=("hole", 0), color=RD)
+        stack(m, "6141", p1, onto_index=0, by=("tube", 0), color=YL)
     else:
-        m.attach("6141", to=_conn(cur, ("stud", "open"), 0), by=("tube", 0), color=YL)
+        stack(m, "6141", cur, onto_index=0, by=("tube", 0), color=YL)
 
 
 @section

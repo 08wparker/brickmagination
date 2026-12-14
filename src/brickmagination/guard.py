@@ -152,6 +152,7 @@ class GuardUnavailable(RuntimeError):
 
 
 _lock = threading.Lock()
+_last_failure = ""  # why the last table build failed (operator-facing: shown in GuardUnavailable, never to the model)
 
 
 def _build_tables() -> _Tables:
@@ -159,13 +160,16 @@ def _build_tables() -> _Tables:
     boundary for the harness (it imports the same libraries the callers already load); what it buys is that the tables are
     computed in an interpreter started in isolated mode (-I) with only the allowlisted environment, so a stray module or a
     PYTHON*/LD_* variable of the caller cannot alter which names count as allowed. Any failure returns _UNAVAILABLE."""
+    global _last_failure
     from .engine import scrubbed_env
 
     code = f"import json; from brickmagination.guard import _compute; print({_TABLES_MARK!r} + json.dumps(_compute()))"
+    p = None
     try:
         p = subprocess.run([sys.executable, "-I", "-c", code], env=scrubbed_env(), capture_output=True, text=True,
                            errors="replace", timeout=180)
         if p.returncode != 0:
+            _last_failure = f"exit code {p.returncode}: {p.stderr.strip()[-600:]}"
             return _UNAVAILABLE
         line = next(ln for ln in p.stdout.splitlines() if ln.startswith(_TABLES_MARK))
         d = json.loads(line[len(_TABLES_MARK):])
@@ -173,7 +177,8 @@ def _build_tables() -> _Tables:
         return _Tables(True, frozenset(d["allowed"]), frozenset(d["broken"]), d["modattrs"],
                        {k: frozenset(v) for k, v in d["foreign"].items()},
                        {k: frozenset(v) for k, v in d["foreign_objs"].items()}, union)
-    except (OSError, subprocess.SubprocessError, StopIteration, ValueError, KeyError, TypeError, AttributeError):
+    except (OSError, subprocess.SubprocessError, StopIteration, ValueError, KeyError, TypeError, AttributeError) as e:
+        _last_failure = f"{type(e).__name__}: {str(e)[:300]}" + (f"; stderr: {p.stderr.strip()[-400:]}" if p is not None else "")
         return _UNAVAILABLE
 
 
@@ -187,7 +192,7 @@ def _tables() -> _Tables:
                 t = _build_tables()
                 if not t.ok:
                     raise GuardUnavailable("the script check could not start: its module tables could not be built "
-                                           "(the interpreter subprocess failed); check the installation with `bmag doctor`")
+                                           f"(the interpreter subprocess failed: {_last_failure or 'no detail'}); check the installation")
                 _cache = t
     return _cache
 

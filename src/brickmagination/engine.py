@@ -6,6 +6,7 @@ import contextlib
 import io
 import json
 import os
+import secrets
 import subprocess
 import sys
 from collections import Counter
@@ -108,17 +109,49 @@ def scrubbed_env(environ=None, *, for_tools: bool = False) -> dict[str, str]:
         names |= TOOL_ENV
         prefixes = prefixes + TOOL_ENV_PREFIXES
     out = {k: v for k, v in environ.items() if k in names or k.startswith(prefixes)}
-    if "LD_LIBRARY_PATH" in out:  # empty and relative entries mean "the current directory", which can be the run folder
-        keep = [d for d in out["LD_LIBRARY_PATH"].split(os.pathsep) if d and os.path.isabs(d)]
+    for k in [k for k in out if k == "LD_LIBRARY_PATH" or (k.startswith("QT_") and k.endswith("PATH"))]:
+        # path lists (library and Qt plugin/import paths): empty and relative entries mean "the current directory", which
+        # can be the run folder, so only absolute entries are forwarded
+        keep = [d for d in out[k].split(os.pathsep) if d and os.path.isabs(d)]
         if keep:
-            out["LD_LIBRARY_PATH"] = os.pathsep.join(keep)
+            out[k] = os.pathsep.join(keep)
         else:
-            del out["LD_LIBRARY_PATH"]
+            del out[k]
     return out
 
 
+NONCE_VAR = "BRICKMAGINATION_NONCE"
+# Put at the top of every runner: take the nonce out of the environment before any model-written code runs.
+NONCE_PRELUDE = f"import os as _os; _NONCE = _os.environ.pop({NONCE_VAR!r}, '')\n"
+
+
+def new_marker(mark: str) -> tuple[str, str]:
+    """(nonce, full marker) for one run: `mark` plus a random per-run nonce. A runner prints the marker and then its JSON; the
+    host only believes lines that start with the full marker. The nonce is removed from the child's environment before the
+    script runs, but it lives in the same process as the script, so a script that escaped the guard could still read it: it
+    stops a script merely printing a look-alike line, and the exit-code rule (report_from) is the backstop."""
+    nonce = secrets.token_hex(16)
+    return nonce, f"{mark}{nonce}:"
+
+
+def report_from(stdout: str, marker: str, exit_code: int | None) -> tuple[object | None, list[str]]:
+    """(the JSON payload printed after `marker`, the other output lines). The payload is None when there is no such line,
+    when it is not valid JSON (never an error in the host), or when the child did not exit 0: a script that printed a good
+    report and then raised has failed."""
+    payload, lines = None, []
+    for line in stdout.splitlines():
+        if line.startswith(marker):
+            try:
+                payload = json.loads(line[len(marker):])
+            except ValueError:
+                payload = None
+        else:
+            lines.append(line)
+    return (payload if exit_code == 0 else None), lines
+
+
 _MARK = "BRICKMAGINATION_REPORT:"
-_RUNNER = f"""
+_RUNNER = NONCE_PRELUDE + f"""
 import json, runpy, sys
 from brickmagination.engine import validate, stats
 ns = runpy.run_path(sys.argv[1], run_name="build_script")
@@ -128,7 +161,7 @@ out["stats"] = stats(model)
 if len(sys.argv) > 2:
     from brickagent import write
     write(model, sys.argv[2])
-print("{_MARK}" + json.dumps(out))
+print("{_MARK}" + _NONCE + ":" + json.dumps(out))
 """
 
 
@@ -164,6 +197,8 @@ def run_build_script(script_path, palette_path=None, timeout: float = 120, mpd_p
         if problem:
             return RunResult(2, "", problem, None)
     env = scrubbed_env() if scrub_env else dict(os.environ)
+    nonce, marker = new_marker(_MARK)
+    env[NONCE_VAR] = nonce
     if palette_path:
         env["BRICKAGENT_SET"] = str(Path(palette_path).resolve())
     else:
@@ -177,10 +212,5 @@ def run_build_script(script_path, palette_path=None, timeout: float = 120, mpd_p
         out = e.stdout.decode(errors="replace") if isinstance(e.stdout, bytes) else (e.stdout or "")
         err = e.stderr.decode(errors="replace") if isinstance(e.stderr, bytes) else (e.stderr or "")
         return RunResult(None, out, err, None, True)
-    report, lines = None, []
-    for line in p.stdout.splitlines():
-        if line.startswith(_MARK):
-            report = json.loads(line[len(_MARK):])
-        else:
-            lines.append(line)
+    report, lines = report_from(p.stdout, marker, p.returncode)
     return RunResult(p.returncode, "\n".join(lines), p.stderr, report)

@@ -28,15 +28,17 @@ def run_dir(tmp_path):
 
 
 def test_booklet_runs_isolated_with_a_scrubbed_environment(run_dir, monkeypatch):
-    for k in ("GEMINI_API_KEY", "DATABASE_URL", "PYTHONPATH", "SSH_AUTH_SOCK", "QT_PLUGIN_PATH", "LPUB3D_BIN",
+    for k in ("GEMINI_API_KEY", "DATABASE_URL", "PYTHONPATH", "SSH_AUTH_SOCK", "LPUB3D_BIN",
               "DYLD_INSERT_LIBRARIES", "LD_PRELOAD"):
         monkeypatch.setenv(k, "x")
+    monkeypatch.setenv("QT_PLUGIN_PATH", "/opt/qt/plugins:rel::")
     seen = {}
 
     def fake_run(cmd, **kw):
         seen.update(cmd=cmd, **kw)
         info = json.dumps({"pages": 3})
-        return subprocess.CompletedProcess(cmd, 0, stdout=f"{booklet._MARK}{info}\n", stderr="")
+        return subprocess.CompletedProcess(cmd, 0, stdout=f"{booklet._MARK}{kw['env']['BRICKMAGINATION_NONCE']}:{info}\n",
+                                           stderr="")
 
     monkeypatch.setattr(booklet.subprocess, "run", fake_run)
     assert booklet.make_booklet(run_dir, title="t") == {"pages": 3}
@@ -44,16 +46,16 @@ def test_booklet_runs_isolated_with_a_scrubbed_environment(run_dir, monkeypatch)
     env = seen["env"]
     assert not {"GEMINI_API_KEY", "DATABASE_URL", "PYTHONPATH", "SSH_AUTH_SOCK"} & set(env)
     assert env["BRICKAGENT_SET"] == str(run_dir.resolve() / "palette.json")
-    assert env["LPUB3D_BIN"] == "x" and env["QT_PLUGIN_PATH"] == "x"  # a custom LPub3D keeps working
+    assert env["LPUB3D_BIN"] == "x" and env["QT_PLUGIN_PATH"] == "/opt/qt/plugins"  # a custom LPub3D keeps working
     assert "DYLD_INSERT_LIBRARIES" not in env and "LD_PRELOAD" not in env
     assert seen["errors"] == "replace" and seen["cwd"] == run_dir.resolve()
 
 
 def test_tool_variables_are_only_for_the_booklet_process():
-    environ = {"QT_PLUGIN_PATH": "q", "DYLD_LIBRARY_PATH": "d", "LD_PRELOAD": "p", "LD_LIBRARY_PATH": "/l", "PATH": "/bin",
+    environ = {"QT_PLUGIN_PATH": "/q", "DYLD_LIBRARY_PATH": "d", "LD_PRELOAD": "p", "LD_LIBRARY_PATH": "/l", "PATH": "/bin",
                "XDG_RUNTIME_DIR": "x", "WAYLAND_DISPLAY": "w", "API_KEY": "k"}
     assert scrubbed_env(environ) == {"PATH": "/bin"}
-    assert scrubbed_env(environ, for_tools=True) == {"QT_PLUGIN_PATH": "q", "LD_LIBRARY_PATH": "/l", "PATH": "/bin",
+    assert scrubbed_env(environ, for_tools=True) == {"QT_PLUGIN_PATH": "/q", "LD_LIBRARY_PATH": "/l", "PATH": "/bin",
                                                      "XDG_RUNTIME_DIR": "x", "WAYLAND_DISPLAY": "w"}  # never DYLD_*/LD_PRELOAD
 
 
@@ -102,3 +104,20 @@ def test_non_utf8_output_does_not_crash_the_engine_runner(tmp_path):
                                    "from brickagent import Assembly\ndef build():\n    return Assembly('m')\n")
     r = run_build_script(tmp_path / "s.py", scrub_env=False)  # `sys` is outside the guard: trusted run
     assert "bad" in r.stderr and "\ufffd" in r.stderr
+
+
+def test_a_booklet_marker_without_the_nonce_or_after_a_crash_is_not_believed(run_dir, monkeypatch):
+    def forged(cmd, **kw):  # a script printing the bare marker, exiting 0
+        return subprocess.CompletedProcess(cmd, 0, stdout=f"{booklet._MARK}{json.dumps({'pages': 99})}\n", stderr="")
+
+    monkeypatch.setattr(booklet.subprocess, "run", forged)
+    with pytest.raises(RuntimeError, match="instructions failed"):
+        booklet.make_booklet(run_dir, title="t")
+
+    def crashed(cmd, **kw):
+        return subprocess.CompletedProcess(cmd, 1, stdout=f"{booklet._MARK}{kw['env']['BRICKMAGINATION_NONCE']}:{{}}\n",
+                                           stderr="boom")
+
+    monkeypatch.setattr(booklet.subprocess, "run", crashed)
+    with pytest.raises(RuntimeError, match="instructions failed"):
+        booklet.make_booklet(run_dir, title="t")

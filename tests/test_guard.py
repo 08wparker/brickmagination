@@ -389,6 +389,11 @@ def test_a_real_subprocess_failure_is_unavailable_not_empty_tables(monkeypatch):
     from brickmagination import guard
 
     real = subprocess.run
+    monkeypatch.setattr(guard.subprocess, "run", lambda cmd, **kw: real([sys.executable, "-c", "import sys; sys.exit('tables-boom')"], **kw))
+    assert guard._build_tables() is guard._UNAVAILABLE and "tables-boom" in guard._last_failure and "exit code 1" in guard._last_failure
+    monkeypatch.setattr(guard, "_cache", None)
+    with pytest.raises(guard.GuardUnavailable, match="tables-boom"):
+        check_source("import math\n")
     for snippet in ("raise SystemExit(3)",  # non-zero exit
                     f"print({guard._TABLES_MARK!r} + '[1]'); raise SystemExit(0)",  # marker with a payload of the wrong shape
                     f"print({guard._TABLES_MARK!r} + '{{}}')"):  # marker with missing keys

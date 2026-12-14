@@ -196,3 +196,28 @@ def test_ld_library_path_drops_empty_and_relative_entries():
     assert scrubbed_env(env, for_tools=True)["LD_LIBRARY_PATH"] == "/opt/qt/lib:/usr/lib"
     assert "LD_LIBRARY_PATH" not in scrubbed_env({"LD_LIBRARY_PATH": ":rel"}, for_tools=True)
     assert "LD_LIBRARY_PATH" not in scrubbed_env(env)  # tools only
+
+
+def test_report_from_ignores_bad_json_forgeries_and_failed_runs():
+    from brickmagination.engine import new_marker, report_from
+
+    nonce, marker = new_marker("MARK:")
+    good = f'{marker}{{"ok": true}}'
+    assert report_from(f"hi\n{good}\n", marker, 0) == ({"ok": True}, ["hi"])
+    assert report_from(f"{marker}{{not json\n", marker, 0)[0] is None  # never raises in the host
+    assert report_from('MARK:{"ok": true}\n', marker, 0)[0] is None  # a look-alike without the nonce
+    assert report_from(good, marker, 1)[0] is None and report_from(good, marker, None)[0] is None  # failed or timed out
+    assert new_marker("MARK:")[0] != nonce
+
+
+def test_a_script_that_reports_and_then_raises_is_a_failure_and_a_forged_marker_is_ignored(tmp_path):
+    from brickmagination.engine import run_build_script
+
+    src = ("from brickagent import Assembly\n\ndef build():\n    m = Assembly('x')\n    return m\n")
+    ok = tmp_path / "ok.py"
+    ok.write_text(src)
+    assert run_build_script(ok, cwd=tmp_path).report is not None
+    forged = tmp_path / "forged.py"
+    forged.write_text(src.replace("return m", "print('BRICKMAGINATION_REPORT:{\"ok\": true, \"parts\": 1}')\n    return m"))
+    r = run_build_script(forged, cwd=tmp_path)
+    assert r.report is None or r.report.get("parts") != 1

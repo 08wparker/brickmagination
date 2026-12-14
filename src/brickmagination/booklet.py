@@ -11,11 +11,11 @@ import subprocess
 import sys
 from pathlib import Path
 
-from .engine import scrubbed_env
+from .engine import NONCE_PRELUDE, NONCE_VAR, new_marker, report_from, scrubbed_env
 from .palette import write_palette
 
 _MARK = "BRICKMAGINATION_BOOKLET:"
-_RUNNER = f"""
+_RUNNER = NONCE_PRELUDE + f"""
 import json, runpy, sys
 from pathlib import Path
 import brickagent
@@ -24,7 +24,7 @@ script, out, title, ref = sys.argv[1:5]
 model = runpy.run_path(script, run_name="build_script")["build"]()
 brickagent.check(model)
 info = make_instructions(model, out, title, ref or None)
-print("{_MARK}" + json.dumps({{k: str(v) if isinstance(v, Path) else v for k, v in info.items()}}))
+print("{_MARK}" + _NONCE + ":" + json.dumps({{k: str(v) if isinstance(v, Path) else v for k, v in info.items()}}))
 """
 
 
@@ -58,6 +58,8 @@ def make_booklet(run: str | Path, title: str | None = None, reference: str | Pat
     # variables LPub3D needs, which the model script can therefore see (never DYLD_*/LD_PRELOAD); see engine.TOOL_ENV
     env = scrubbed_env(for_tools=True)
     env["BRICKAGENT_SET"] = str(d / "palette.json")
+    nonce, marker = new_marker(_MARK)
+    env[NONCE_VAR] = nonce
     # -I: the run folder is the cwd and holds model-written files; isolated mode keeps it (and PYTHON* variables) off sys.path
     try:
         p = subprocess.run([sys.executable, "-I", "-c", _RUNNER, str(d / "build.py"), str(d), title[:60], str(reference or "")],
@@ -65,10 +67,9 @@ def make_booklet(run: str | Path, title: str | None = None, reference: str | Pat
     except subprocess.TimeoutExpired as e:
         err = e.stderr.decode(errors="replace") if isinstance(e.stderr, bytes) else (e.stderr or "")
         raise RuntimeError(f"instructions failed: timed out after {timeout:g}s\n" + err[-1500:]) from e
-    for line in p.stdout.splitlines():
-        if line.startswith(_MARK):
-            info = json.loads(line[len(_MARK):])
-            (d / "instructions_result.json").write_text(json.dumps(info, indent=1))
-            return info
+    info, _ = report_from(p.stdout, marker, p.returncode)
+    if isinstance(info, dict):
+        (d / "instructions_result.json").write_text(json.dumps(info, indent=1))
+        return info
     err = "\n".join(ln for ln in p.stderr.splitlines() if not ln.startswith("pybullet"))
     raise RuntimeError("instructions failed:\n" + err[-1500:])

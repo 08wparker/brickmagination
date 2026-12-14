@@ -23,9 +23,9 @@ Notes:
 
 - "Booklet" is the pages of the PDF and the time it took to make at the time of the run. Booklet times for the 150 and 400-piece
   builds were recorded before LPub3D renders were batched; see [../docs/costs.md](../docs/costs.md).
-- **Galleon (1,000):** its `build.py` was written before the script guard existed and is kept as is for reference. Today the
-  guard rejects it (it uses `getattr` and `inspect`), so `brickmagination instructions` will not rerun it; `kit.stack` is the supported
-  way to place parts on top of each other now. Only the first 12 of its 161 PDF pages are included to keep this repository small.
+- **Galleon (1,000):** the model was generated before the script guard existed, using `getattr` and `inspect` to find studs. Its
+  `build.py` has since been converted to `kit.stack` (same 1,053 parts, same part lines), so the guard accepts it and
+  `brickmagination instructions` can rerun it. Only the first 12 of its 161 PDF pages are included to keep this repository small.
 - "By sections" means `brickmagination run-modules` (experimental): modules are built separately and joined.
 - The red mushroom was run with an explicit provider prefix (`gemini:gemini-4-hydrogen`).
 

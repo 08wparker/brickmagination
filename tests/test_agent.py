@@ -71,6 +71,14 @@ def test_bad_then_good_then_finish(tmp_path):
     assert tool_msgs[2]["results"][0][2][0][0] == "image/png"
 
 
+def test_tool_call_with_unparseable_arguments_is_reported_not_run(tmp_path):
+    bad = Turn(calls=[ToolCall("write_build", {}, id="id-bad", error="the tool call arguments were not valid JSON")],
+               input_tokens=100, output_tokens=20, stop_reason="STOP")
+    r, prov, d = run(tmp_path, bad, call("write_build", code=GOOD), call("finish", summary="done"))
+    assert r["versions"] == 1 and r["valid"]  # the broken call did not count as a build
+    assert "NOT RUN" in tool_texts(d)[0] and "not valid JSON" in tool_texts(d)[0]
+
+
 def test_run_folder_contents(tmp_path):
     r, _, d = run(tmp_path, call("write_build", code=GOOD), call("view", angles=["home"]), call("finish", summary="ok"))
     for name in ["prompt.txt", "brief.json", "palette.json", "build_01.py", "report_01.json", "model_01.mpd",
@@ -329,12 +337,12 @@ def test_gemini_deadline_caps_timeout_and_stops_retries(monkeypatch):
         seen.append(timeout)
         raise urllib.error.URLError("down")
 
-    monkeypatch.setattr(providers.urllib.request, "urlopen", urlopen)
+    monkeypatch.setattr(providers, "open_url", urlopen)
     monkeypatch.setattr(providers.time, "sleep", lambda s: seen.append(("sleep", s)))
     g = Gemini("gemini-4-hydrogen", api_key="KEY-ABC", timeout=600)
     with pytest.raises(providers.ProviderError, match="deadline"):
         g._post({}, deadline=_t.time() + 1)
-    assert seen == [60]  # timeout floor of 60 s, one attempt, no sleep or retry past the deadline
+    assert seen == [5.0]  # timeout floor of 5 s, one attempt, no sleep or retry past the deadline
     seen.clear()
     with pytest.raises(providers.ProviderError):
         Gemini("gemini-4-hydrogen", api_key="K", timeout=600, retries=1)._post({}, deadline=_t.time() + 200)

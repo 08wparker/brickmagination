@@ -338,7 +338,9 @@ class Run:
             results, finished = [], False
             for c in turn.calls:
                 images: list = []
-                if c.name == "write_build":
+                if c.error:  # the arguments never parsed: tell the model, do not run the tool with empty arguments
+                    text = f"{c.name} NOT RUN: {c.error}"
+                elif c.name == "write_build":
                     text = self.write_build(str(c.args.get("code", "")), str(c.args.get("mode") or "replace"),
                                             str(c.args.get("old") or ""))
                 elif c.name == "view":

@@ -1,0 +1,28 @@
+{
+ "model": "gemini-4-neon",
+ "prompt": "a small castle: four walls, corner towers and a gate",
+ "valid": true,
+ "parts": 57,
+ "components": 1,
+ "versions": 1,
+ "turns": 4,
+ "input_tokens": 44069,
+ "output_tokens": 29913,
+ "est_cost_usd": 0.5809,
+ "est_cost_capped_basis_usd": 0.614,
+ "seconds": 257.3,
+ "stop_reason": "finished",
+ "caps": {
+  "max_turns": 25,
+  "max_cost_usd": 3.0,
+  "max_total_tokens": null,
+  "wall_clock_s": 1800,
+  "max_output_tokens": 250000,
+  "max_renders": 20
+ },
+ "instructions": {
+  "pages": 13,
+  "steps": 12,
+  "seconds": 216.7
+ }
+}

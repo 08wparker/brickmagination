@@ -1,6 +1,5 @@
 """kit.stack / kit.connectors, and the galleon proof (no API, no LPub3D)."""
 
-import re
 from pathlib import Path
 
 import pytest
@@ -46,21 +45,12 @@ def test_kit_is_allowed_in_guard():
 
 
 @pytest.mark.skipif(not GALLEON, reason="galleon example not present")
-def test_galleon_without_getattr_inspect_same_parts(tmp_path):
+def test_galleon_example_passes_the_guard_with_the_same_parts():
+    """examples/galleon-1000/build.py was converted from getattr/inspect to kit.stack; same 1053 parts, guard-clean."""
     src = GALLEON[0].read_text()
-    assert "def _conn(" in src and "inspect.signature" in src and "getattr" in src
-    assert guard.check_source(src)  # the original is rejected by the guard
-    # attach(P, to=_conn(X, ("stud", "open"), I), by=B, color=C[, **kw])  ->  stack(m, P, X, onto_index=I, by=B, color=C[, yaw=270])
-    call = re.compile(r'm\.attach\(([^,]+), to=_conn\((\w+), \("stud", "open"\), ([^()]*?)\), by=(\([^()]*\)), color=(\w+)(, \*\*kw)?\)')
-    new, n = call.subn(lambda g: f"stack(m, {g[1]}, {g[2]}, onto_index={g[3]}, by={g[4]}, color={g[5]}{', yaw=270' if g[6] else ''})", src)
-    assert n >= 18
-    new = re.sub(r"def _conn\(occ, names, idx=0\):.*?raise RuntimeError\(.*?\)\n", "", new, flags=re.S)
-    new = re.sub(r"    import inspect\n|        sig = inspect.*\n        rot_kw = .*\n        kw = .*\n", "", new)
-    new = new.replace("from brickmagination.kit import put", "from brickmagination.kit import stack, put", 1)
-    assert "getattr" not in new and "inspect" not in new and "_conn" not in new and "m.attach" not in new
-    assert guard.check_source(new) == []
+    assert "getattr" not in src and "inspect" not in src and "_conn" not in src and "m.attach" not in src
+    assert guard.check_source(src) == []
     ns: dict = {}
-    exec(compile(new, "galleon", "exec"), ns)
-    asm = ns["build"]()
-    rep = validate(asm)
+    exec(compile(src, "galleon", "exec"), ns)
+    rep = validate(ns["build"]())
     assert rep.parts == 1053 and rep.ok and rep.components == 1, rep.issues[:3]

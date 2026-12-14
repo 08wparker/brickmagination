@@ -1,0 +1,28 @@
+{
+ "model": "gemini:gemini-4-hydrogen",
+ "prompt": "a small red mushroom",
+ "valid": true,
+ "parts": 28,
+ "components": 1,
+ "versions": 1,
+ "turns": 3,
+ "input_tokens": 23156,
+ "output_tokens": 13966,
+ "est_cost_usd": 0.1395,
+ "est_cost_capped_basis_usd": 0.1482,
+ "seconds": 97.6,
+ "stop_reason": "finished",
+ "caps": {
+  "max_turns": 25,
+  "max_cost_usd": 0.5,
+  "max_total_tokens": null,
+  "wall_clock_s": 1800,
+  "max_output_tokens": 250000,
+  "max_renders": 20
+ },
+ "instructions": {
+  "pages": 10,
+  "steps": 9,
+  "seconds": 94.4
+ }
+}

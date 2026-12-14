@@ -68,7 +68,9 @@ made; the tests that need it are skipped.
    it from, then in the project folder.
 3. The default model, **gemini-4-neon**, needs a **paid** key (billing enabled on the Google Cloud project behind it); free-tier keys
    are refused for it. `gemini-4-hydrogen` has a free tier but a small one. `.env.example` also lists optional
-   `ANTHROPIC_API_KEY`, `OPENAI_API_KEY` and `OPENAI_BASE_URL` for the other providers; `brickmagination doctor` reports which are set (yes or no).
+   `ANTHROPIC_API_KEY` (and `ANTHROPIC_BASE_URL`), `OPENAI_API_KEY` (and `OPENAI_BASE_URL`), `FIREWORKS_API_KEY`, and
+   `OPENAI_COMPATIBLE_API_KEY` / `OPENAI_COMPATIBLE_BASE_URL` for your own server. A base URL is only read from the environment or
+   from the same `.env` file as the key, and must be `https://` (plain `http://` only for localhost); when requests go to a server other than the provider's default, one line naming the host is printed to stderr; `brickmagination doctor` reports which are set (yes or no).
 
 If the key is missing or Google rejects it, brickmagination stops with a short message naming `GEMINI_API_KEY`, the `.env` file and the
 URL above. It never prints any part of the key and never writes it to a run folder.

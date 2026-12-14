@@ -397,6 +397,9 @@ def test_compare_defaults_exclude_carbon_and_argon(tmp_path, monkeypatch):
     seen.clear()
     cli.main(["compare", "--prompt", "x", "--out", str(tmp_path), "--models", "gemini-4-carbon"])
     assert seen == ["gemini-4-carbon"]
+    seen.clear()
+    cli.main(["compare", "--prompt", "x", "--out", str(tmp_path / "ws"), "--models", " gemini-4-hydrogen , ,gemini-4-neon, "])
+    assert seen == ["gemini-4-hydrogen", "gemini-4-neon"]  # whitespace and empty entries are ignored
 
 
 # --- building a big script over several calls --------------------------------------------------------------------

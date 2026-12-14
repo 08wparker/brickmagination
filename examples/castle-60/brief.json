@@ -1,0 +1,150 @@
+{
+ "subject": "small medieval castle with four walls, corner towers and gate",
+ "size_studs": {
+  "width": 8,
+  "depth": 8
+ },
+ "height_plates": 15,
+ "symmetry": "left-right",
+ "masses": [
+  {
+   "name": "baseplate",
+   "shape": "flat rectangular plate",
+   "size_studs": [
+    8,
+    8
+   ],
+   "height_plates": 1,
+   "colour": "green",
+   "position": "bottom footprint spanning the full 8x8 base"
+  },
+  {
+   "name": "courtyard paving",
+   "shape": "flat square tile",
+   "size_studs": [
+    2,
+    2
+   ],
+   "height_plates": 1,
+   "colour": "dark bluish gray",
+   "position": "centered inside the open courtyard on top of the baseplate"
+  },
+  {
+   "name": "front-left corner tower",
+   "shape": "round cylinder with square crenellated parapet cap",
+   "size_studs": [
+    2,
+    2
+   ],
+   "height_plates": 14,
+   "colour": "light bluish gray",
+   "position": "front-left corner on top of the baseplate"
+  },
+  {
+   "name": "front-right corner tower",
+   "shape": "round cylinder with square crenellated parapet cap",
+   "size_studs": [
+    2,
+    2
+   ],
+   "height_plates": 14,
+   "colour": "light bluish gray",
+   "position": "front-right corner on top of the baseplate"
+  },
+  {
+   "name": "back-left corner tower",
+   "shape": "round cylinder with square crenellated parapet cap",
+   "size_studs": [
+    2,
+    2
+   ],
+   "height_plates": 14,
+   "colour": "light bluish gray",
+   "position": "back-left corner on top of the baseplate"
+  },
+  {
+   "name": "back-right corner tower",
+   "shape": "round cylinder with square crenellated parapet cap",
+   "size_studs": [
+    2,
+    2
+   ],
+   "height_plates": 14,
+   "colour": "light bluish gray",
+   "position": "back-right corner on top of the baseplate"
+  },
+  {
+   "name": "left curtain wall",
+   "shape": "straight wall with parapet trim and centered merlon",
+   "size_studs": [
+    1,
+    4
+   ],
+   "height_plates": 9,
+   "colour": "light bluish gray",
+   "position": "left edge between the front-left and back-left towers"
+  },
+  {
+   "name": "right curtain wall",
+   "shape": "straight wall with parapet trim and centered merlon",
+   "size_studs": [
+    1,
+    4
+   ],
+   "height_plates": 9,
+   "colour": "light bluish gray",
+   "position": "right edge between the front-right and back-right towers"
+  },
+  {
+   "name": "back curtain wall",
+   "shape": "straight wall with parapet trim and centered merlon",
+   "size_studs": [
+    4,
+    1
+   ],
+   "height_plates": 9,
+   "colour": "light bluish gray",
+   "position": "back edge between the back-left and back-right towers"
+  },
+  {
+   "name": "front gatehouse",
+   "shape": "elevated wall section with two piers, lintel, and upper parapet",
+   "size_studs": [
+    4,
+    2
+   ],
+   "height_plates": 11,
+   "colour": "light bluish gray",
+   "position": "front edge between the front-left and front-right towers"
+  },
+  {
+   "name": "wooden gate",
+   "shape": "recessed rectangular doorway panel",
+   "size_studs": [
+    2,
+    1
+   ],
+   "height_plates": 6,
+   "colour": "reddish brown",
+   "position": "recessed 1 stud inside the central 2-stud opening of the front gatehouse"
+  },
+  {
+   "name": "gatehouse crest",
+   "shape": "twin mirrored cheese slopes",
+   "size_studs": [
+    2,
+    1
+   ],
+   "height_plates": 2,
+   "colour": "red",
+   "position": "centered on top of the front gatehouse parapet"
+  }
+ ],
+ "views": {
+  "front": "Symmetric castle silhouette with two tall round corner towers topped by square crenellated caps flanking a slightly shorter central gatehouse. The gatehouse features a dark bluish gray foundation and trim, a 2-stud-wide recessed reddish brown wooden gate over a dark bluish gray tile threshold, and a twin red cheese-slope heraldic crest on top.",
+  "side": "Two tall cylindrical corner towers with dark bluish gray bases and square crenellated tops framing a lower straight curtain wall. The curtain wall has a dark bluish gray base course, a dark bluish gray parapet ledge, and a prominent centered merlon creating clear embrasures on either side.",
+  "top": "Square 8x8 castle enclosure on a green grass baseplate showing four round corner towers with dark bluish gray square caps and mirrored diagonal merlons, three thinner curtain walls, a thicker 2-stud-deep front gatehouse topped with the red crest, and an open green courtyard with a centered dark bluish gray 2x2 paved tile."
+ },
+ "target_parts": 57,
+ "notes": "Build on a single green 8x8 plate (41539) with a dark bluish gray 2x2 tile (3068b) in the courtyard center and a dark bluish gray 1x2 tile (3069b) as the gate threshold. Construct the four corner towers from stacked 2x2 round bricks (3941): one dark bluish gray base brick plus three light bluish gray bricks, capped with a dark bluish gray 2x2 plate (3022) and two mirrored diagonal light bluish gray 1x1 plates (3024) as crenellations. Build the left, right, and back curtain walls with one dark bluish gray 1x4 brick (3010) under one light bluish gray 1x4 brick (3010), topped by a dark bluish gray 1x4 plate (3710) and a centered merlon made from a light bluish gray 1x2 plate (3023b) and 1x2 tile (3069b). Build the front gatehouse with two 1x2 piers (3004, dark bluish gray base and light bluish gray upper) flanking two stacked reddish brown 1x2 bricks (3004) set 1 stud back as the wooden gate, bridged by a dark bluish gray 2x4 plate (3020) lintel, topped with a light bluish gray 1x4 brick (3010), a dark bluish gray 1x4 plate (3710), and two mirrored red 1x1 cheese slopes (54200) as a royal crest."
+}

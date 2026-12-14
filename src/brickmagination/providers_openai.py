@@ -14,7 +14,7 @@ from __future__ import annotations
 import base64
 import json
 
-from .providers import (EMPTY_NOTE, PROVIDERS, ApiKeyError, ProviderError, ToolCall, Turn, call_id, check_base_url, load_endpoint,
+from .providers import (EMPTY_NOTE, PROVIDERS, ApiKeyError, ProviderError, ToolCall, Turn, announce_server, call_id, check_base_url, load_endpoint,
                         missing_key_message, redact, rejected_key_message)
 from .providers_http import Transport, post_json
 
@@ -52,6 +52,7 @@ class OpenAI:
         self.reasoning = reasoning if self.sends_reasoning else None
         self._key, url = load_endpoint(info.key_env, info.base_url_env, api_key=api_key)
         self.base_url = check_base_url(base_url or url or self.default_base_url)
+        announce_server(self.provider, self.base_url, self.default_base_url)
         if not self._key and self.provider == "openai":
             raise ApiKeyError(missing_key_message(info))
         self.timeout, self.retries = timeout, retries
@@ -146,6 +147,7 @@ class Fireworks(OpenAICompatible):
     FIREWORKS_API_KEY. A bare name such as kimi-k3 means accounts/fireworks/models/kimi-k3. Not yet run live."""
     provider = "fireworks"
     BASE_URL = "https://api.fireworks.ai/inference/v1"
+    default_base_url = BASE_URL
     sends_reasoning = False  # explicit: Fireworks takes no reasoning_effort here
 
     def __init__(self, model: str, api_key: str | None = None, *, base_url: str | None = None, **kw):

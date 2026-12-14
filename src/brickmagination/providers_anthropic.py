@@ -11,7 +11,7 @@ from __future__ import annotations
 
 import base64
 
-from .providers import (EMPTY_NOTE, PROVIDERS, ApiKeyError, ProviderError, ToolCall, Turn, call_id, check_base_url, load_endpoint,
+from .providers import (EMPTY_NOTE, PROVIDERS, ApiKeyError, ProviderError, ToolCall, Turn, announce_server, call_id, check_base_url, load_endpoint,
                         missing_key_message, redact, rejected_key_message)
 from .providers_http import Transport, post_json
 
@@ -36,6 +36,7 @@ class Anthropic:
         if not self._key:
             raise ApiKeyError(missing_key_message(info))
         self.base_url = check_base_url(base_url or url or DEFAULT_BASE_URL)
+        announce_server("anthropic", self.base_url, DEFAULT_BASE_URL)
         self.timeout, self.retries = timeout, retries
         self._post = transport or post_json
 

@@ -713,3 +713,32 @@ def test_responses_unfinished_status_is_an_error(status):
 def test_gemini_user_message_with_nothing_in_it_gets_a_placeholder():
     out = Gemini("gemini-4-neon", "k")._contents([{"role": "user", "text": ""}])
     assert out == [{"role": "user", "parts": [{"text": "(empty message)"}]}]
+
+
+# ---------------------------------------------------------------- hardening pass
+def test_a_non_default_server_is_announced_once_with_the_host_only(no_keys, monkeypatch, capsys):
+    monkeypatch.setattr(providers, "_announced", set())
+    monkeypatch.setenv("ANTHROPIC_BASE_URL", "https://user:SECRET@proxy.example:8443/some/path?q=1")
+    for _ in range(2):
+        Anthropic("claude-opus-5-5", "k", transport=FakeNet())
+    err = capsys.readouterr().err
+    assert err.count("proxy.example:8443") == 1 and "SECRET" not in err and "/some/path" not in err and "q=1" not in err
+    monkeypatch.delenv("ANTHROPIC_BASE_URL")
+    Anthropic("claude-opus-5-5", "k", transport=FakeNet())
+    OpenAI("gpt-5.5", "k", transport=FakeNet())
+    assert capsys.readouterr().err == ""  # the defaults are silent
+    Fireworks("kimi-k3", "k", transport=FakeNet())
+    assert capsys.readouterr().err == ""
+    monkeypatch.setenv("OPENAI_COMPATIBLE_BASE_URL", "http://localhost:1/v1")
+    OpenAICompatible("m", transport=FakeNet())
+    assert "localhost:1" in capsys.readouterr().err
+
+
+@pytest.mark.parametrize("reply", [{"error": {"code": 500, "message": "boom sk-KEY"}}, {}, {"candidates": []},
+                                   {"promptFeedback": {"blockReason": "SAFETY"}}])
+def test_gemini_error_payload_or_no_candidates_is_an_error(monkeypatch, reply):
+    g = Gemini("gemini-4-neon", "sk-KEY")
+    monkeypatch.setattr(g, "_post", lambda body, deadline=None: reply)
+    with pytest.raises(ProviderError) as e:
+        g.complete("S", [{"role": "user", "text": "go"}])
+    assert "sk-KEY" not in str(e.value)

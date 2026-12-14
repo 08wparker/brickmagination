@@ -24,6 +24,7 @@ import importlib
 import json
 import os
 import re
+import sys
 import time
 import urllib.error
 import urllib.parse
@@ -125,6 +126,23 @@ def check_base_url(url: str) -> str:
         raise ProviderError(f"base URL {url!r} is not allowed: use https (plain http only for localhost, 127.0.0.1 or ::1), "
                             "so a key is never sent unencrypted to another machine.")
     return url.rstrip("/")
+
+
+_announced: set[tuple[str, str]] = set()
+
+
+def announce_server(provider: str, url: str, default: str = "") -> None:
+    """Once per process, when requests go somewhere other than the provider's default server, say so on stderr (host and port
+    only: no key, no path or query), so a .env in a foreign checkout cannot redirect prompts and images without being noticed."""
+    host = urllib.parse.urlsplit(url).netloc.rpartition("@")[2]
+    if default and urllib.parse.urlsplit(default).netloc == urllib.parse.urlsplit(url).netloc:
+        return
+    if (provider, host) in _announced:
+        return
+    _announced.add((provider, host))
+    base = urllib.parse.urlsplit(default).netloc
+    print(f"brickmagination: {provider} requests go to {host}" + (f" (not the default, {base})" if base else " (a custom server)"),
+          file=sys.stderr)
 
 
 def attempt_timeout(timeout: float, deadline: float | None) -> float:
@@ -376,7 +394,12 @@ class Gemini:
         if tools:
             body["tools"] = [{"functionDeclarations": tools}]
         data = self._post(body, deadline)
-        cand = (data.get("candidates") or [{}])[0]
+        if data.get("error"):
+            raise ProviderError(f"{self.model}: {redact(str(data['error']), self._key)[:1500]}")
+        if not data.get("candidates"):  # an error payload or a blocked prompt, not an empty successful turn
+            why = redact(str(data.get("promptFeedback") or "no candidates in the reply"), self._key)[:500]
+            raise ProviderError(f"{self.model}: no reply was produced ({why})")
+        cand = data["candidates"][0]
         content = cand.get("content") or {"role": "model", "parts": []}
         content.setdefault("role", "model")
         content.setdefault("parts", [])

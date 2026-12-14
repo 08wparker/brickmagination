@@ -15,7 +15,6 @@ from __future__ import annotations
 
 import json
 import os
-import re
 import shutil
 import subprocess
 import sys
@@ -350,7 +349,7 @@ def module_brief(plan: dict, mod: dict, cap: int) -> dict:
 
 
 def _extend_message(limits: str, mod: dict, script: str | None, problems: list[str], cap: int) -> str:
-    have = (f"The current version is valid but has problems:\n- " + "\n- ".join(problems) + f"\n\nCURRENT build.py:\n```python\n{script}\n```"
+    have = ("The current version is valid but has problems:\n- " + "\n- ".join(problems) + f"\n\nCURRENT build.py:\n```python\n{script}\n```"
             if script else "There is no valid build yet.")
     return (f"CONTINUE building module '{mod['name']}'. The first attempt ran out of budget or left problems.\n\n"
             + module_prompt({"subject": "the model"}, mod, cap) + f"\n\n{have}\n\nBudget for this continuation: "
@@ -461,7 +460,7 @@ def build():
 
 
 def join_script(placements: dict[str, tuple[int, int, int]]) -> str:
-    body = "{\n" + "".join(f"    {n!r}: ({x}, {z}, {l}),\n" for n, (x, z, l) in placements.items()) + "}"
+    body = "{\n" + "".join(f"    {n!r}: ({x}, {z}, {lv}),\n" for n, (x, z, lv) in placements.items()) + "}"
     return _JOIN_TEMPLATE.replace("{place}", body)
 
 
@@ -471,7 +470,7 @@ def check_join(run_dir: Path, placements: dict, max_parts: int, timeout: float =
     res = run_build_script(run_dir / "build.py", run_dir / "palette.json", timeout=timeout, mpd_path=run_dir / "model.mpd",
                            cwd=run_dir, scrub_env=True)
     if res.report is None:
-        err = "\n".join(l for l in res.stderr.splitlines() if not l.startswith("pybullet"))
+        err = "\n".join(ln for ln in res.stderr.splitlines() if not ln.startswith("pybullet"))
         return {"valid": False, "report": None, "error": ("timed out" if res.timed_out else err.strip()[-1500:]) or "no report"}
     return {"valid": is_valid(res.report, max_parts), "report": res.report}
 

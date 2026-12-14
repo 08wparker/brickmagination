@@ -5,7 +5,7 @@ import json
 
 import pytest
 
-from brickmagination import agent, modules
+from brickmagination import agent
 from brickmagination.modules import (PlanError, make_plan, module_cap, part_caps, run_modules, shares, validate_plan, weights)
 from brickmagination.providers import ToolCall, Turn
 

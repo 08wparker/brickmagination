@@ -90,6 +90,27 @@ def test_an_unavailable_script_check_stops_the_run_instead_of_blaming_the_script
     assert len(prov.turns) == 1  # the model was not asked to rewrite a script that was never judged
 
 
+def test_wrong_typed_tool_arguments_are_a_tool_error_not_a_crash(tmp_path):
+    r, prov, d = run(tmp_path, call("write_build", code=["not", "a", "string"]), call("view", angles=[["home"], {"a": 1}]),
+                     call("view", angles="home"), call("write_build", code=GOOD), call("finish", summary="done"))
+    texts = tool_texts(d)
+    assert "NOT RUN" in texts[0] and "must be strings" in texts[0] and "NOT RUN" in texts[1] and "list of strings" in texts[1]
+    assert r["stop_reason"] == "finished" and r["valid"]
+
+
+def test_an_unexpected_exception_in_a_tool_becomes_a_tool_error(tmp_path, monkeypatch):
+    monkeypatch.setattr(agent.Run, "finish_problem", lambda self: 1 / 0)
+    r, prov, d = run(tmp_path, call("write_build", code=GOOD), call("finish", summary="x"), call("write_build", code=GOOD))
+    assert any("internal error (ZeroDivisionError" in t for t in tool_texts(d))
+    assert r["valid"]  # the build made before the failing tool call is kept
+
+
+def test_an_unexpected_exception_keeps_the_best_valid_build_and_writes_result(tmp_path):
+    r, prov, d = run(tmp_path, call("write_build", code=GOOD))  # the fake provider then runs out of replies: IndexError
+    assert r["stop_reason"] == "error" and r["valid"] and "IndexError" in r["error"]
+    assert (d / "build.py").exists() and json.loads((d / "result.json").read_text())["valid"]
+
+
 def test_run_folder_contents(tmp_path):
     r, _, d = run(tmp_path, call("write_build", code=GOOD), call("view", angles=["home"]), call("finish", summary="ok"))
     for name in ["prompt.txt", "brief.json", "palette.json", "build_01.py", "report_01.json", "model_01.mpd",

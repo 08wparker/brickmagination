@@ -193,6 +193,28 @@ class Run:
         (self.dir / f"report_{n:02d}.json").write_text(json.dumps(out, indent=1))
         return json.dumps(out)
 
+    def call_tool(self, c) -> tuple[str, list, bool]:
+        """Run one tool call: (text for the model, images, finished). Arguments of the wrong type are a tool error."""
+        if c.error:  # the arguments never parsed: tell the model, do not run the tool with empty arguments
+            return f"{c.name} NOT RUN: {c.error}", [], False
+        args = c.args if isinstance(c.args, dict) else {}
+        if c.name == "write_build":
+            code, mode, old = args.get("code", ""), args.get("mode") or "replace", args.get("old") or ""
+            if not all(isinstance(x, str) for x in (code, mode, old)):
+                return "write_build NOT RUN: `code`, `mode` and `old` must be strings", [], False
+            return self.write_build(code, mode, old), [], False
+        if c.name == "view":
+            ang = args.get("angles") or ["home"]
+            ang = ang if isinstance(ang, list) else [ang]
+            if not all(isinstance(a, str) for a in ang):
+                return "view NOT RUN: `angles` must be a list of strings", [], False
+            text, images = self.view(ang)
+            return text, images, False
+        if c.name == "finish":
+            problem = self.finish_problem()
+            return ("finish REFUSED: " + problem, [], False) if problem else ("Accepted.", [], True)
+        return f"unknown tool {c.name!r}; available: write_build, view, finish", [], False
+
     def view(self, angles: list[str]) -> tuple[str, list]:
         s = self.s
         if not s.mpd:
@@ -338,23 +360,13 @@ class Run:
             empty = 0
             results, finished = [], False
             for c in turn.calls:
-                images: list = []
-                if c.error:  # the arguments never parsed: tell the model, do not run the tool with empty arguments
-                    text = f"{c.name} NOT RUN: {c.error}"
-                elif c.name == "write_build":
-                    text = self.write_build(str(c.args.get("code", "")), str(c.args.get("mode") or "replace"),
-                                            str(c.args.get("old") or ""))
-                elif c.name == "view":
-                    ang = c.args.get("angles") or ["home"]
-                    text, images = self.view(ang if isinstance(ang, list) else [ang])
-                elif c.name == "finish":
-                    problem = self.finish_problem()
-                    if problem:
-                        text = "finish REFUSED: " + problem
-                    else:
-                        text, finished = "Accepted.", True
-                else:
-                    text = f"unknown tool {c.name!r}; available: write_build, view, finish"
+                try:
+                    text, images, done = self.call_tool(c)
+                    finished = finished or done
+                except (GuardUnavailable, ProviderError):
+                    raise  # not the model's fault: stop the run (see run_build)
+                except Exception as e:  # safety net: a tool that blows up on odd arguments is a tool error, not a dead run
+                    text, images = f"{c.name} failed with an internal error ({type(e).__name__}: {str(e)[:300]}); check the arguments", []
                 text += "\n" + self.budget_note(turn_no)
                 results.append((c, text, images))
                 self._log({"role": "tool", "name": c.name, "result": _clip(text, 6000), "images": len(images)})
@@ -459,6 +471,9 @@ def run_build(prompt: str, model: str, *, image: str | Path | None = None, max_p
     except ProviderError as e:
         error = str(e)[:1500]
         stop = "wall_clock" if time.time() > started + wall_clock else "error"
+    except Exception as e:  # anything unexpected: keep the best valid build and write result.json rather than lose the run
+        error = f"{type(e).__name__}: {str(e)[:1400]}"
+        stop = "error"
     except KeyboardInterrupt:
         stop = "interrupted"
     finally:

@@ -27,7 +27,8 @@ be steered by text inside an image or prompt (prompt injection). Treat every gen
   Error text is scrubbed of the key before it is shortened or shown. Redirects are never followed, so a header cannot be re-sent
   elsewhere. A provider base URL (`*_BASE_URL`) is read only from the environment or the same `.env` file as its key, and must be
   https (plain http only for localhost, 127.0.0.1 or ::1). The OpenAI key is never sent to an OpenAI-compatible endpoint, which
-  has its own `OPENAI_COMPATIBLE_*` variables.
+  has its own `OPENAI_COMPATIBLE_*` variables. If the script check itself cannot start (its module tables could not be built),
+  the run stops with a message instead of asking the model to rewrite a script that was never judged.
 
 ### What this does NOT protect against
 

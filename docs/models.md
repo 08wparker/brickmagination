@@ -27,7 +27,8 @@ bare `gpt-*` names routed there are priced as unknown.
 
 **Base-URL rule.** A `*_BASE_URL` is honoured only from the process environment, or from the same `.env` file the key was read
 from; a base URL in some other `.env` (for example one in the folder you happen to run from) is ignored, so a stray file cannot
-redirect your key. The URL must be `https://`, or `http://` to `localhost`, `127.0.0.1` or `[::1]`. Redirects are never followed.
+redirect your key. With no key configured (a keyless local server) a `.env` may name only a server on this machine; a remote
+server must come from the environment. The URL must be `https://`, or `http://` to `localhost`, `127.0.0.1` or `[::1]`. Redirects are never followed.
 
 ## Cost caps
 

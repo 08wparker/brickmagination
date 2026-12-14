@@ -7,11 +7,11 @@ in one scrubbed-environment subprocess (palette env only), with the run folder a
 from __future__ import annotations
 
 import json
-import os
 import subprocess
 import sys
 from pathlib import Path
 
+from .engine import scrubbed_env
 from .palette import write_palette
 
 _MARK = "BRICKMAGINATION_BOOKLET:"
@@ -54,10 +54,15 @@ def make_booklet(run: str | Path, title: str | None = None, reference: str | Pat
     problem = check_file(d / "build.py")  # model-written script: same static check as before any other run
     if problem:
         raise RuntimeError("instructions not made: " + problem)
-    env = {k: v for k, v in os.environ.items() if not any(w in k.upper() for w in ("KEY", "TOKEN", "SECRET", "PASSWORD"))}
+    env = scrubbed_env()
     env["BRICKAGENT_SET"] = str(d / "palette.json")
-    p = subprocess.run([sys.executable, "-c", _RUNNER, str(d / "build.py"), str(d), title[:60], str(reference or "")],
-                       cwd=d, env=env, capture_output=True, text=True, timeout=timeout)
+    # -I: the run folder is the cwd and holds model-written files; isolated mode keeps it (and PYTHON* variables) off sys.path
+    try:
+        p = subprocess.run([sys.executable, "-I", "-c", _RUNNER, str(d / "build.py"), str(d), title[:60], str(reference or "")],
+                           cwd=d, env=env, capture_output=True, text=True, errors="replace", timeout=timeout)
+    except subprocess.TimeoutExpired as e:
+        err = e.stderr.decode(errors="replace") if isinstance(e.stderr, bytes) else (e.stderr or "")
+        raise RuntimeError(f"instructions failed: timed out after {timeout:g}s\n" + err[-1500:]) from e
     for line in p.stdout.splitlines():
         if line.startswith(_MARK):
             info = json.loads(line[len(_MARK):])

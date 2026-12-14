@@ -23,6 +23,7 @@ version = "0.1.0"
 source = { editable = "." }
 dependencies = [
     { name = "brickagent" },
+    { name = "numpy" },
     { name = "pillow" },
     { name = "pypdf" },
 ]
@@ -35,7 +36,8 @@ dev = [
 
 [package.metadata]
 requires-dist = [
-    { name = "brickagent" },
+    { name = "brickagent", specifier = ">=0.1.0" },
+    { name = "numpy", specifier = ">=2.0" },
     { name = "pillow", specifier = ">=13.0.0" },
     { name = "pypdf", specifier = ">=7.3.1" },
 ]

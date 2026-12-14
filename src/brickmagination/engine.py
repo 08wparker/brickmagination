@@ -82,6 +82,21 @@ def stats(model) -> dict:
     }
 
 
+# Environment variables a build subprocess may see when scrubbed. Everything else (credentials, DATABASE_URL, SSH_AUTH_SOCK,
+# PYTHONPATH/PYTHONSTARTUP, cloud profiles, ...) is dropped. HOME and XDG_* are needed because bricknet looks for its collision
+# meshes in platformdirs.user_data_dir("bricknet") unless BRICKNET_DATA says where they are.
+SAFE_ENV = frozenset({"PATH", "HOME", "USER", "LOGNAME", "LANG", "LANGUAGE", "TMPDIR", "TEMP", "TMP", "TZ", "SHELL",
+                      "XDG_DATA_HOME", "XDG_DATA_DIRS", "XDG_CACHE_HOME", "XDG_CONFIG_HOME",
+                      "DISPLAY", "BRICKNET_DATA", "BRICKNET_CATALOG", "BRICKAGENT_SET", "LPUB3D_BIN"})
+SAFE_ENV_PREFIXES = ("LC_", "BRICKMAGINATION_")
+
+
+def scrubbed_env(environ=None) -> dict[str, str]:
+    """The allowlisted subset of `environ` (default os.environ) for running model-written code."""
+    environ = os.environ if environ is None else environ
+    return {k: v for k, v in environ.items() if k in SAFE_ENV or k.startswith(SAFE_ENV_PREFIXES)}
+
+
 _MARK = "BRICKMAGINATION_REPORT:"
 _RUNNER = f"""
 import json, runpy, sys
@@ -107,16 +122,18 @@ class RunResult:
 
 
 def run_build_script(script_path, palette_path=None, timeout: float = 120, mpd_path=None, *, cwd=None,
-                     scrub_env: bool = False, check_script: bool | None = None) -> RunResult:
+                     scrub_env: bool = True, check_script: bool | None = None) -> RunResult:
     """Run a script defining build() -> Assembly in a subprocess restricted to the palette.
 
     BRICKAGENT_SET is read once per process, hence the subprocess. Parts outside the palette fail at
     add() (the traceback is in stderr); colours outside it or over stock show up in report["issues"].
 
-    scrub_env=True marks the script as untrusted (model-written). Such a script is first put through the static check in
-    brickmagination.guard (check_script defaults to scrub_env); a rejected script is not run, and the reason is returned in
-    `stderr` with `report` None, which the build loop hands to the model as an ordinary failure. This is a guard rail,
-    not a sandbox (see SECURITY.md).
+    Scripts are treated as untrusted (model-written) by default. The static check in brickmagination.guard runs first
+    (check_script defaults to scrub_env); a rejected script is not run, and the reason is returned in `stderr` with `report`
+    None, which the build loop hands to the model as an ordinary failure. The subprocess gets only the allowlisted environment
+    (see SAFE_ENV) and runs in isolated mode (-I), so a stray module in `cwd` cannot shadow the standard library. This is a
+    guard rail, not a sandbox (see SECURITY.md). Trusted callers (hand-written samples, tests) opt out with scrub_env=False,
+    and callers that check the script themselves pass check_script=False.
     """
     if scrub_env if check_script is None else check_script:
         from .guard import check_file
@@ -124,21 +141,19 @@ def run_build_script(script_path, palette_path=None, timeout: float = 120, mpd_p
         problem = check_file(script_path)
         if problem:
             return RunResult(2, "", problem, None)
-    env = dict(os.environ)
-    if scrub_env:  # for untrusted (model-written) scripts: keep secrets out of their environment
-        env = {k: v for k, v in env.items() if not any(w in k.upper() for w in ("KEY", "TOKEN", "SECRET", "PASSWORD"))}
+    env = scrubbed_env() if scrub_env else dict(os.environ)
     if palette_path:
         env["BRICKAGENT_SET"] = str(Path(palette_path).resolve())
     else:
         env.pop("BRICKAGENT_SET", None)
-    cmd = [sys.executable, "-c", _RUNNER, str(Path(script_path).resolve())]
+    cmd = [sys.executable, "-I", "-c", _RUNNER, str(Path(script_path).resolve())]
     if mpd_path:
         cmd.append(str(Path(mpd_path).resolve()))
     try:
-        p = subprocess.run(cmd, env=env, cwd=cwd, capture_output=True, text=True, timeout=timeout)
+        p = subprocess.run(cmd, env=env, cwd=cwd, capture_output=True, text=True, errors="replace", timeout=timeout)
     except subprocess.TimeoutExpired as e:
-        out = e.stdout.decode() if isinstance(e.stdout, bytes) else (e.stdout or "")
-        err = e.stderr.decode() if isinstance(e.stderr, bytes) else (e.stderr or "")
+        out = e.stdout.decode(errors="replace") if isinstance(e.stdout, bytes) else (e.stdout or "")
+        err = e.stderr.decode(errors="replace") if isinstance(e.stderr, bytes) else (e.stderr or "")
         return RunResult(None, out, err, None, True)
     report, lines = None, []
     for line in p.stdout.splitlines():

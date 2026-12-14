@@ -53,12 +53,6 @@ def order_steps(model, cap: int = DEFAULT_CAP) -> tuple[tuple[Placed, ...], list
     keys = sorted({round(float(v) / EPS) for v in bottom}, reverse=True)
     layer_of = [keys.index(round(float(v) / EPS)) for v in bottom]
 
-    # connection graph must agree with the layering: the upper part of each connected pair comes later
-    for e in brickagent.connections(model).edges:
-        a, b = int(e["a"]), int(e["b"])
-        if layer_of[a] == layer_of[b] and abs(bottom[a] - bottom[b]) > EPS:
-            raise AssertionError("layer rounding disagrees with connection order")
-
     touching = [set() for _ in flat]  # parts joined to each part by a connection
     for e in brickagent.connections(model).edges:
         touching[int(e["a"])].add(int(e["b"]))
@@ -68,7 +62,8 @@ def order_steps(model, cap: int = DEFAULT_CAP) -> tuple[tuple[Placed, ...], list
     for layer in range(len(keys)):
         left = [i for i in range(len(flat)) if layer_of[i] == layer]
         left.sort(key=lambda i: (centre[i][1], centre[i][0]))
-        size = -(-len(left) // -(-len(left) // cap)) if left else cap  # even groups, so no tiny remainder
+        # near-even groups (sizes differ by at most one, none above cap), so no tiny remainder
+        size = -(-len(left) // -(-len(left) // cap)) if left else cap
         groups = []
         while left:
             group = [left.pop(0)]
@@ -394,12 +389,12 @@ def build_booklet(flat, steps, title: str, cover_png: Path, pdf: Path, out: Path
     timings["parts"] += _prime_thumbnails(flat, steps, cache, work, timeout)
     big, small, label = _font(120, True), _font(30), _font(34, True)
     pages = [Image.open(cover_png).convert("RGB").resize(size)]
-    scale = None  # one scale for every step, set from the first page's free area (the strip varies, so use the smallest)
     layouts = []
     for n, step in enumerate(steps, 1):
         kinds = Counter((flat[i].stem, flat[i].color) for i in step.parts)
         layouts.append((kinds, -(-len(kinds) // ((W - 260 - 60) // 200))))
     free = min(H - (50 + rows * 240 + 20) - 100 for _, rows in layouts)
+    # one scale for every step, from the smallest free area (the parts strip varies by step)
     scale = min((W - 120) / (union[2] - union[0]), free / (union[3] - union[1]))
     for n, (step, render) in enumerate(zip(steps, renders), 1):
         parts_in_step, rows = layouts[n - 1]

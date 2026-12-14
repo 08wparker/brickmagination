@@ -16,6 +16,8 @@ import time
 import pytest
 from brickagent import Assembly, at, check, parts, write
 
+from brickmagination import lpub
+
 
 def sound_wall() -> Assembly:
     """Plate base with two staggered courses of bricks: 6 parts, all connected."""
@@ -179,13 +181,10 @@ def test_100_part_check_is_fast():
     assert time.perf_counter() - start < 10
 
 
-LPUB3D = "/Applications/LPub3D.app/Contents/MacOS/LPub3D"
-
-
-@pytest.mark.skipif(not os.path.exists(LPUB3D), reason="LPub3D not installed")
+@pytest.mark.skipif(not lpub.available(), reason="LPub3D not installed")
 def test_lpub3d_renders_engine_output(tmp_path):
     model = write(sound_wall(), tmp_path / "wall.mpd", check=True)
     png = tmp_path / "wall.png"
-    subprocess.run([LPUB3D, "--liblego", "-i", str(png), "-w", "800", "-h", "800", "--viewpoint", "home", str(model)],
+    subprocess.run([lpub.lpub3d_bin(), "--liblego", "-i", str(png), "-w", "800", "-h", "800", "--viewpoint", "home", str(model)],
                    capture_output=True, timeout=120, check=True)
     assert png.exists() and png.stat().st_size > 10_000

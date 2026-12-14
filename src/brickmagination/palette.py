@@ -1,6 +1,6 @@
 """Built-in "basic" palette: plain geometric parts in common colours, in BRICKAGENT_SET format.
 
-The family and colour definitions live in config/basic_palette.toml. The same definitions are
+The family and colour definitions live in the packaged data/basic_palette.toml. The same definitions are
 meant to act as filters when a palette is later built from real set inventories.
 """
 
@@ -9,16 +9,19 @@ from __future__ import annotations
 import argparse
 import json
 import tomllib
+from importlib import resources
 from pathlib import Path
 
-DEFAULT_CONFIG = Path(__file__).resolve().parents[2] / "config" / "basic_palette.toml"
+DEFAULT_CONFIG_NAME = "basic_palette.toml"  # shipped inside the package: src/brickmagination/data/
 DEFAULT_PERSONAL = Path("inventory") / "palette.json"  # where `bmag inventory` writes; git-ignored
 
 
 def load_config(path: str | Path | None = None) -> dict:
     """Parse the palette config: {'colours': [...], 'families': {name: {'parts': [[stem, name], ...]}}}."""
-    with open(path or DEFAULT_CONFIG, "rb") as f:
-        return tomllib.load(f)
+    if path:
+        with open(path, "rb") as f:
+            return tomllib.load(f)
+    return tomllib.loads(resources.files(__package__).joinpath("data", DEFAULT_CONFIG_NAME).read_text("utf-8"))
 
 
 def build_palette(

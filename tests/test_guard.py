@@ -61,6 +61,30 @@ def test_allowed_script_passes():
     "from brickmagination import kit\nkit.np.save('x', [1])",
     "x = brickagent.catalog.Path('/etc/hosts')",
     "x = brickagent.check._os",
+    # string annotations are evaluated by get_type_hints (and by singledispatch registration)
+    "import typing\nx: 'open(\"p\", \"w\")' = 1\ntyping.get_type_hints(Z)",
+    "from typing import get_type_hints",
+    "from typing import ForwardRef",
+    "import typing as t\nt.get_type_hints(f)",
+    "import functools\n@functools.singledispatch\ndef f(x): pass",
+    "from functools import singledispatch",
+    # brickagent's own file writers
+    "brickagent.write(m, '/tmp/x.mpd')",
+    "from brickagent import write",
+    "from brickagent import write as w",
+    "m.write('/tmp/x.mpd')",
+    "brickagent.view(m, '/tmp/x.png')",
+    "from brickagent import export",
+    "import brickagent.export",
+    "import brickagent.export as e",
+    # dotted components and aliases are checked, not just the whole name
+    "import brickagent.sys as s",
+    "import brickagent.os",
+    "import brickagent.catalog.Path",
+    "import brickagent as os",
+    "import brickagent as _p",
+    "from brickagent.sys import modules",
+    "from brickagent import Assembly as open",
 ])
 def test_rejected(code):
     v = check_source("import brickagent\n" + code)
@@ -87,15 +111,18 @@ def test_run_build_script_does_not_run_a_rejected_script(tmp_path):
     assert not (tmp_path / "pwned.txt").exists()
 
 
-def test_trusted_callers_are_not_checked(tmp_path):
-    # the hand-written samples and tests call run_build_script without scrub_env: no check, as before
+def test_trusted_callers_opt_out_of_the_check(tmp_path):
+    # the check and the environment scrub are the default; hand-written samples and tests opt out with scrub_env=False
     write_palette(tmp_path / "palette.json")
     (tmp_path / "s.py").write_text("import os\nfrom brickagent import Assembly\ndef build():\n    return Assembly('x')\n")
-    r = run_build_script(tmp_path / "s.py", tmp_path / "palette.json", cwd=tmp_path)
+    r = run_build_script(tmp_path / "s.py", tmp_path / "palette.json", cwd=tmp_path, scrub_env=False)
     assert "rejected" not in r.stderr
+    r = run_build_script(tmp_path / "s.py", tmp_path / "palette.json", cwd=tmp_path)  # default: untrusted
+    assert "rejected before running" in r.stderr
 
 
 def test_agent_returns_the_rejection_to_the_model_as_a_tool_result(tmp_path):
+    pytest.importorskip("brickmagination.agent")
     from brickmagination.agent import run_build
     from test_agent import BRIEF, GOOD, Fake, call
 
@@ -110,7 +137,7 @@ def test_agent_returns_the_rejection_to_the_model_as_a_tool_result(tmp_path):
 
 
 def test_generated_join_script_is_accepted_and_its_modules_are_checked(tmp_path):
-    from brickmagination.modules import join_script
+    join_script = pytest.importorskip("brickmagination.modules").join_script
 
     (tmp_path / "build.py").write_text(join_script({"hull": (0, 0, 0)}))
     (tmp_path / "modules" / "hull").mkdir(parents=True)
@@ -121,3 +148,36 @@ def test_generated_join_script_is_accepted_and_its_modules_are_checked(tmp_path)
     # a hand-edited join script is not trusted
     (tmp_path / "build.py").write_text(join_script({"hull": (0, 0, 0)}) + "\nimport os\n")
     assert check_file(tmp_path / "build.py") and "rejected" in check_file(tmp_path / "build.py")
+
+
+def test_arbitrary_source_is_not_the_generated_join_script():
+    from brickmagination import guard
+
+    assert guard._generated_join("PLACE = {}\n") is False
+    assert guard._generated_join("PLACE = {1: 2}\n") is False
+    assert guard._generated_join("PLACE = (\n") is False  # unparsable: not ours
+
+
+def test_environment_is_an_allowlist(monkeypatch):
+    from brickmagination.engine import scrubbed_env
+
+    for k in ("GOOGLE_APPLICATION_CREDENTIALS", "DATABASE_URL", "SSH_AUTH_SOCK", "AWS_PROFILE", "PYTHONPATH",
+              "PYTHONSTARTUP", "GEMINI_API_KEY", "FOO_TOKEN"):
+        monkeypatch.setenv(k, "x")
+    monkeypatch.setenv("LC_ALL", "C")
+    env = scrubbed_env()
+    assert "PATH" in env and env.get("LC_ALL") == "C"
+    assert not {"GOOGLE_APPLICATION_CREDENTIALS", "DATABASE_URL", "SSH_AUTH_SOCK", "AWS_PROFILE", "PYTHONPATH",
+                "PYTHONSTARTUP", "GEMINI_API_KEY", "FOO_TOKEN"} & set(env)
+
+
+def test_scrubbed_run_still_finds_meshes_and_ignores_a_shadowing_module(tmp_path, monkeypatch):
+    write_palette(tmp_path / "palette.json")
+    (tmp_path / "json.py").write_text("raise RuntimeError('shadowed stdlib json')\n")  # in cwd, must not be imported
+    monkeypatch.setenv("PYTHONPATH", str(tmp_path))
+    (tmp_path / "s.py").write_text(
+        "from brickagent import Assembly\ndef build():\n    m = Assembly('m')\n    b = m.add('plate 2x4', color='tan')\n"
+        "    m.attach('brick 2x4', to=b.stud[0], by=('hole', 0), color='red')\n    return m\n")
+    r = run_build_script(tmp_path / "s.py", tmp_path / "palette.json", cwd=tmp_path)
+    assert r.exit_code == 0, r.stderr
+    assert r.report["ok"]

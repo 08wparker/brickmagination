@@ -97,5 +97,5 @@ def test_run_build_script_reports_crash_and_off_palette_colour(tmp_path):
 def test_run_build_script_timeout(tmp_path):
     s = tmp_path / "s.py"
     s.write_text("import time\ndef build():\n    time.sleep(60)\n")
-    r = run_build_script(s, timeout=3)
+    r = run_build_script(s, timeout=3, scrub_env=False)  # `import time` is outside the guard's allowlist
     assert r.timed_out and r.exit_code is None

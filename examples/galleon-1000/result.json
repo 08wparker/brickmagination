@@ -1,0 +1,28 @@
+{
+ "model": "gemini-4-neon",
+ "prompt": "a pirate galleon with no sails, about 1,000 pieces: full hull with tapered keel and shaped bow, figurehead, main deck with railing and deck details, gun ports with cannons on both sides, multi-level stern with a captain's cabin and windows, three slim masts with crow's nests and yards, a rowboat on deck",
+ "valid": true,
+ "parts": 1053,
+ "components": 1,
+ "versions": 24,
+ "turns": 30,
+ "input_tokens": 3133300,
+ "output_tokens": 125273,
+ "est_cost_usd": 11.279,
+ "est_cost_capped_basis_usd": 13.629,
+ "seconds": 1012.7,
+ "stop_reason": "finished",
+ "caps": {
+  "max_turns": 80,
+  "max_cost_usd": 30.0,
+  "max_total_tokens": null,
+  "wall_clock_s": 14400.0,
+  "max_output_tokens": 2000000,
+  "max_renders": 50
+ },
+ "instructions": {
+  "pages": 161,
+  "steps": 160,
+  "seconds": 656.4
+ }
+}

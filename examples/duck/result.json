@@ -1,0 +1,19 @@
+{
+ "model": "gemini-4-hydrogen",
+ "prompt": "a small yellow duck",
+ "valid": true,
+ "parts": 42,
+ "components": 1,
+ "versions": 2,
+ "turns": 6,
+ "input_tokens": 124222,
+ "output_tokens": 32968,
+ "est_cost_usd": 0.4336,
+ "seconds": 208.6,
+ "stop_reason": "finished",
+ "instructions": {
+  "pages": 13,
+  "steps": 12,
+  "seconds": 240.0
+ }
+}

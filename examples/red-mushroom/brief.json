@@ -1,0 +1,84 @@
+{
+ "subject": "small red mushroom",
+ "size_studs": {
+  "width": 6,
+  "depth": 6
+ },
+ "height_plates": 14,
+ "symmetry": "both",
+ "masses": [
+  {
+   "name": "grassy_base",
+   "shape": "flat 6x6 plate with small corner moss studs",
+   "size_studs": [
+    6,
+    6
+   ],
+   "height_plates": 1,
+   "colour": "green",
+   "position": "bottom center, resting on ground (plates 0 to 1)"
+  },
+  {
+   "name": "stem",
+   "shape": "vertical 2x2 cylinder of stacked round bricks",
+   "size_studs": [
+    2,
+    2
+   ],
+   "height_plates": 6,
+   "colour": "white",
+   "position": "centered on top of grassy_base (plates 1 to 7)"
+  },
+  {
+   "name": "gills",
+   "shape": "flat 4x4 plate overhanging the stem",
+   "size_studs": [
+    4,
+    4
+   ],
+   "height_plates": 1,
+   "colour": "tan",
+   "position": "centered on top of stem (plates 7 to 8)"
+  },
+  {
+   "name": "cap_lower_dome",
+   "shape": "octagonal 6x6 sloped ring around a 2x2 core",
+   "size_studs": [
+    6,
+    6
+   ],
+   "height_plates": 3,
+   "colour": "red",
+   "position": "centered on gills with 1-stud overhang on the four cardinal sides (plates 8 to 11)"
+  },
+  {
+   "name": "cap_upper_dome",
+   "shape": "4x4 plate topped with 1x2 cheese slopes framing a 2x2 rounded peak",
+   "size_studs": [
+    4,
+    4
+   ],
+   "height_plates": 3,
+   "colour": "red",
+   "position": "centered on top of cap_lower_dome (plates 11 to 14)"
+  },
+  {
+   "name": "cap_spots",
+   "shape": "four 1x1 round tiles",
+   "size_studs": [
+    1,
+    1
+   ],
+   "height_plates": 1,
+   "colour": "white",
+   "position": "placed on the four exposed corner studs of the cap_upper_dome 4x4 plate (plates 12 to 13)"
+  }
+ ],
+ "views": {
+  "front": "Symmetrical toadstool silhouette: a 6-stud-wide green base plate supports a slim 2-stud-wide white cylindrical stem, topped by a 4-stud-wide tan gill underside and a wide, two-tiered red dome cap peaking in a smooth 2-stud crown, with two white round spots visible on the left and right shoulders.",
+  "side": "Identical to the front view due to four-way symmetry, showing the white round stem, tan gill overhang, stepped 45-degree and 33-degree sloped red cap profile, and two white spots.",
+  "top": "An octagonal 6x6 red mushroom cap with notched corners, tapering inward to a 4x4 tier accented by four symmetrical white 1x1 round tiles at the diagonal corners and a smooth 2x2 red round tile at the apex, framed by the green base corners below."
+ },
+ "target_parts": 28,
+ "notes": "Build the base from one 3958 green 6x6 plate with four 3024 dark green 1x1 plates on the outer corners as small moss accents. Stack two 3941 white 2x2 round bricks in the center for the stem, then top with a 3031 tan 4x4 plate for the gills. For the lower cap, place a 3003 red 2x2 brick in the middle, four 3039 red 2x2 45-degree slopes on the north, south, east, and west edges (overhanging 1 stud), and four 3005 red 1x1 bricks in the inner corners to form a solid 4x4 top surface. Lock this tier together with a 3031 red 4x4 plate, then finish the dome with four 85984 red 1x2 cheese slopes along the four edges, four 98138 white 1x1 round tiles at the exposed corner studs as toadstool spots, and a 3022 red 2x2 plate topped by a 14769 red 2x2 round tile in the center."
+}

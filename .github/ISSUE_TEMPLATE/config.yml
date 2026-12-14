@@ -1,0 +1,5 @@
+blank_issues_enabled: false
+contact_links:
+  - name: Security problem
+    url: https://github.com/OWNER/brickmagination/security/advisories/new
+    about: Report vulnerabilities privately (replace OWNER when the repository exists)

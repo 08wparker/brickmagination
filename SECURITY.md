@@ -15,7 +15,8 @@ be steered by text inside an image or prompt (prompt injection). Treat every gen
   `collections`; uses names such as `open`, `exec`, `eval`, `compile`, `__import__`, `getattr`, `os`, `sys`, `subprocess`,
   `socket`, `pathlib`, `shutil`; uses brickagent's own file writers (`write`, `view`, `export`) or the helpers that evaluate
   string annotations (`get_type_hints`, `ForwardRef`, `singledispatch`); or touches dunder or underscore-private attributes.
-  Every part of a dotted import and every alias is checked. The reason goes back to the model as an
+  Every part of a dotted import and every alias is checked. Star imports are refused, as is reaching another module through
+  an allowed one (`typing.operator`, `dataclasses.sys`) and the frame and globals attributes of generators (`gi_frame`, `f_builtins`). The reason goes back to the model as an
   ordinary tool result, so it can fix the script, and the script is not run.
 - Scripts are untrusted by default: the static check and the environment scrub are on unless a trusted caller passes
   `scrub_env=False` to `run_build_script`. The process gets only an allowlist of your environment (`PATH`, `HOME`, `LANG`,

@@ -246,3 +246,24 @@ def test_join_can_patch_a_module_and_gives_up_after_three_turns(tmp_path):
     r, _, d = go(tmp_path / "second", *turns, enforce_bbox=False)
     assert r["valid"] and r["join"]["turns"] == 1 and r["join"]["actions"][0]["accepted"]
     assert (d / "modules" / "base" / "build_patch_01.py").exists()
+
+
+def test_module_bounds_ignores_a_forged_marker_and_runs_in_a_scrubbed_isolated_process(tmp_path, monkeypatch):
+    from brickmagination import modules
+
+    (tmp_path / "palette.json").write_text("{}")
+    forged = tmp_path / "build.py"
+    forged.write_text('print(\'BRICKMAGINATION_BOUNDS:[[0,0,0],[20,8,20]]\')\nraise RuntimeError("no model")\n')
+    assert modules.module_bounds(forged, tmp_path / "palette.json") is None
+    seen = {}
+    real = modules.subprocess.run
+
+    def spy(cmd, **kw):
+        seen.update(cmd=cmd, env=kw["env"])
+        return real(cmd, **kw)
+
+    monkeypatch.setenv("SOME_SECRET_TOKEN", "x")
+    monkeypatch.setenv("PYTHONPATH", "/tmp/evil")
+    monkeypatch.setattr(modules.subprocess, "run", spy)
+    modules.module_bounds(forged, tmp_path / "palette.json")
+    assert seen["cmd"][1] == "-I" and "SOME_SECRET_TOKEN" not in seen["env"] and "PYTHONPATH" not in seen["env"]

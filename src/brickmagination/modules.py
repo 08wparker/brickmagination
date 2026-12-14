@@ -14,7 +14,6 @@ translates it by its offset (x studs, z studs, level plates), so no snapping is 
 from __future__ import annotations
 
 import json
-import os
 import shutil
 import subprocess
 import sys
@@ -26,7 +25,8 @@ from pathlib import Path
 from . import agent
 from .agent import Run, finalize, is_valid, slugify
 from .brief import parse_json
-from .engine import run_build_script
+from .engine import NONCE_PRELUDE, NONCE_VAR, new_marker, report_from, run_build_script, scrubbed_env
+from .guard import GuardUnavailable
 from .palette import palette_for, pieces_available, summary, write_palette_data
 from .providers import Provider, ProviderError, cap_mult, estimate_cost, make_provider, safe_model
 
@@ -270,24 +270,32 @@ def part_caps(modules: list[dict], max_parts: int, headroom: float = 1.15) -> li
 
 # ----------------------------------------------------------------------------------------------------- module build
 _BOUNDS_MARK = "BRICKMAGINATION_BOUNDS:"
-_BOUNDS_RUNNER = f"""
+_BOUNDS_RUNNER = NONCE_PRELUDE + f"""
 import json, runpy, sys
 from brickagent import measure
 m = runpy.run_path(sys.argv[1], run_name="build_script")["build"]()
 lo, hi = measure(m)
-print("{_BOUNDS_MARK}" + json.dumps([list(lo), list(hi)]))
+print("{_BOUNDS_MARK}" + _NONCE + ":" + json.dumps([list(lo), list(hi)]))
 """
 
 
 def module_bounds(build_py: Path, palette: Path, timeout: float = 120) -> dict | None:
     """Actual extent of a module build: x and z in studs, level range in plates (top includes the 0.5-plate studs)."""
-    env = {k: v for k, v in os.environ.items() if not any(w in k.upper() for w in ("KEY", "TOKEN", "SECRET", "PASSWORD"))}
+    env = scrubbed_env()  # the same allowlisted environment (and -I) as run_build_script: this runs the model's script too
     env["BRICKAGENT_SET"] = str(palette.resolve())
+    nonce, marker = new_marker(_BOUNDS_MARK)
+    env[NONCE_VAR] = nonce
     try:
-        p = subprocess.run([sys.executable, "-c", _BOUNDS_RUNNER, str(build_py.resolve())], env=env, cwd=build_py.parent,
-                           capture_output=True, text=True, timeout=timeout)
+        p = subprocess.run([sys.executable, "-I", "-c", _BOUNDS_RUNNER, str(build_py.resolve())], env=env, cwd=build_py.parent,
+                           capture_output=True, text=True, errors="replace", timeout=timeout)
     except subprocess.TimeoutExpired:
         return None
+    got, _ = report_from(p.stdout, marker, p.returncode)
+    if isinstance(got, list) and len(got) == 2:
+        lo, hi = got
+        return {"x": [round(lo[0] / 20, 2), round(hi[0] / 20, 2)], "z": [round(lo[2] / 20, 2), round(hi[2] / 20, 2)],
+                "level": [round(-hi[1] / 8, 2), round(-lo[1] / 8, 2)]}
+    return None
     for line in p.stdout.splitlines():
         if line.startswith(_BOUNDS_MARK):
             lo, hi = json.loads(line[len(_BOUNDS_MARK):])
@@ -524,30 +532,43 @@ def join(plan: dict, recs: dict, run_dir: Path, provider: Provider, model: str, 
             msgs.append({"role": "assistant", "turn": turn})
             results = []
             for c in turn.calls:
-                if c.name == "set_offsets":
-                    new, err = dict(placements), ""
-                    for k, v in (c.args.get("offsets") or {}).items():
-                        vals = [_int(t) for t in v] if isinstance(v, (list, tuple)) and len(v) == 3 else None
-                        if k not in placements or not vals or any(t is None or t < 0 for t in vals):
-                            err = f"bad offset for {k!r}: need an existing module and [x, z, level] integers >= 0"
-                            break
-                        new[k] = tuple(vals)
-                    if err:
-                        results.append((c, err, []))
-                        continue
-                    placements = new
-                    out["actions"].append({"turn": n, "set_offsets": {k: list(v) for k, v in placements.items()}})
-                elif c.name == "patch_module":
-                    msg = _patch_module(plan, recs, run_dir, str(c.args.get("name", "")), str(c.args.get("code", "")), max_parts)
-                    out["actions"].append({"turn": n, "patch_module": c.args.get("name"), "accepted": msg is None})
-                    if msg:
-                        results.append((c, msg, []))
-                        continue
-                else:
-                    results.append((c, f"unknown tool {c.name!r}; use set_offsets or patch_module", []))
+                if c.error:  # the arguments never parsed: tell the model, do not run the tool with empty arguments
+                    results.append((c, f"{c.name} NOT RUN: {c.error}", []))
                     continue
-                j = check_join(run_dir, placements, max_parts)
-                results.append((c, _join_text(j, max_parts), []))
+                try:
+                    if c.name == "set_offsets":
+                        offsets = c.args.get("offsets") or {}
+                        new, err = dict(placements), "" if isinstance(offsets, dict) else "`offsets` must be an object of module -> [x, z, level]"
+                        offsets = offsets if isinstance(offsets, dict) else {}
+                        for k, v in offsets.items():
+                            vals = [_int(t) for t in v] if isinstance(v, (list, tuple)) and len(v) == 3 else None
+                            if k not in placements or not vals or any(t is None or t < 0 for t in vals):
+                                err = f"bad offset for {k!r}: need an existing module and [x, z, level] integers >= 0"
+                                break
+                            new[k] = tuple(vals)
+                        if err:
+                            results.append((c, err, []))
+                            continue
+                        placements = new
+                        out["actions"].append({"turn": n, "set_offsets": {k: list(v) for k, v in placements.items()}})
+                    elif c.name == "patch_module":
+                        if not (isinstance(c.args.get("name"), str) and isinstance(c.args.get("code"), str)):
+                            results.append((c, "patch_module NOT RUN: `name` and `code` must be strings", []))
+                            continue
+                        msg = _patch_module(plan, recs, run_dir, str(c.args["name"]), c.args["code"], max_parts)
+                        out["actions"].append({"turn": n, "patch_module": c.args.get("name"), "accepted": msg is None})
+                        if msg:
+                            results.append((c, msg, []))
+                            continue
+                    else:
+                        results.append((c, f"unknown tool {c.name!r}; use set_offsets or patch_module", []))
+                        continue
+                    j = check_join(run_dir, placements, max_parts)
+                    results.append((c, _join_text(j, max_parts), []))
+                except (GuardUnavailable, ProviderError):
+                    raise
+                except Exception as e:  # safety net: odd arguments are a tool error, not a dead run
+                    results.append((c, f"{c.name} failed with an internal error ({type(e).__name__}: {str(e)[:300]})", []))
             if not turn.calls:
                 msgs.append({"role": "user", "images": [], "text": "Use set_offsets or patch_module."})
             else:

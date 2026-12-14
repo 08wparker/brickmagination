@@ -91,8 +91,9 @@ SAFE_ENV = frozenset({"SYSTEMROOT", "SystemRoot", "PATH", "HOME", "USER", "LOGNA
 SAFE_ENV_PREFIXES = ("LC_", "BRICKMAGINATION_")
 # Only for the booklet subprocess, which starts LPub3D (a Qt application, possibly a custom build via LPUB3D_BIN that needs its
 # libraries and display). That one process also re-runs the model's build.py before rendering, so these variables ARE visible to
-# the model script there; the guard's refusal to write files is what keeps LD_LIBRARY_PATH from being a way to load code.
-# DYLD_* and LD_PRELOAD (library injection) are never forwarded to anything.
+# the model script there. The guard is a guard rail, not a sandbox (SECURITY.md): it does not promise that a script cannot write
+# files, so do not point LD_LIBRARY_PATH at a directory the run folder can write to. DYLD_* and LD_PRELOAD (library injection)
+# are never forwarded to anything.
 TOOL_ENV = frozenset({"LD_LIBRARY_PATH", "XDG_RUNTIME_DIR", "WAYLAND_DISPLAY"})
 TOOL_ENV_PREFIXES = ("QT_",)
 

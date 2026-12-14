@@ -35,7 +35,7 @@ def test_booklet_runs_isolated_with_a_scrubbed_environment(run_dir, monkeypatch)
     assert seen["cmd"][:2] == [sys.executable, "-I"]
     env = seen["env"]
     assert not {"GEMINI_API_KEY", "DATABASE_URL", "PYTHONPATH", "SSH_AUTH_SOCK"} & set(env)
-    assert env["BRICKAGENT_SET"] == str(run_dir / "palette.json")
+    assert env["BRICKAGENT_SET"] == str(run_dir.resolve() / "palette.json")
     assert env["LPUB3D_BIN"] == "x" and env["QT_PLUGIN_PATH"] == "x"  # a custom LPub3D keeps working
     assert "DYLD_INSERT_LIBRARIES" not in env and "LD_PRELOAD" not in env
     assert seen["errors"] == "replace" and seen["cwd"] == run_dir.resolve()

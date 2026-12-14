@@ -244,7 +244,7 @@ def test_no_allowed_module_hands_out_another_module():
     for name in sorted(allowed):
         mod = importlib.import_module(name)
         for attr, val in vars(mod).items():
-            if not isinstance(val, ModuleType) or val.__name__ in allowed or attr in ("copy",):
+            if not isinstance(val, ModuleType) or val.__name__ in allowed:
                 continue
             checked += 1
             assert check_source(f"import {name} as m\nx = m.{attr}\n"), f"{name}.{attr} -> {val.__name__}"
@@ -272,7 +272,7 @@ def test_a_module_is_never_a_value():
                  "with typing as m: pass", "x = lambda: dataclasses"):
         assert check_source(base + code), code
     # attribute access on a module is still what scripts do
-    assert check_source(base + "x = dataclasses.dataclass\ny = brickagent.catalog.load_catalog\nz = typing.Any\n") == []
+    assert check_source(base + "x = dataclasses.dataclass\ny = brickagent.pose.Pose\nz = typing.Any\n") == []
 
 
 def test_precise_bare_names():
@@ -323,3 +323,60 @@ def test_every_example_build_script_passes_the_guard():
         pytest.skip("no examples/ in this slice")
     for f in scripts:
         assert check_file(f) is None, f  # a generated join script is accepted by check_file, with its modules checked
+
+
+def test_names_a_library_module_merely_imported_are_not_reachable_through_it():
+    for code in ("import brickagent\nx = brickagent.catalog.files",
+                 "from brickagent.catalog import files",
+                 "from brickagent.catalog import Path",
+                 "import brickagent\nx = brickagent.physics.TemporaryDirectory",
+                 "from brickagent.physics import TemporaryDirectory",
+                 "from brickagent import catalog\nx = catalog.load_catalog",
+                 "x = p.write_bytes(b'x')", "x = p.write_text('x')", "p.mkdir()", "p.touch()", "p.unlink()", "p.rmdir()",
+                 "p.rename('a')", "p.symlink_to('a')", "p.chmod(0o777)", "x = a.TemporaryDirectory", "x = a.mkdtemp",
+                 "x = a.rmtree", "x = a.system", "x = a.popen", "x = a.Popen", "x = a.NamedTemporaryFile", "x = a.copyfile",
+                 "x = a.files", "x = p.read_text()"):
+        assert check_source(code), code
+    # the API itself, and ordinary methods that share a name with something banned elsewhere
+    ok = "from brickagent import Assembly, move, spin, Pose\nx = 'a b'.replace('a', 'c')\nh = m.add('brick 2x2')\nh.open\n"
+    assert check_source(ok) == [], check_source(ok)
+
+
+def test_module_allowed_and_the_tables_are_the_fixed_allowlist():
+    from brickmagination.guard import module_allowed
+
+    assert module_allowed("brickagent") and module_allowed("collections.abc") and module_allowed("brickmagination.kit")
+    assert not module_allowed("os") and not module_allowed("brickagent.nonsense") and not module_allowed("brickmagination")
+
+
+def test_a_module_that_failed_to_import_is_rejected_in_every_import_form(monkeypatch):
+    import dataclasses
+
+    from brickmagination import guard
+
+    t = guard._tables()
+    broken = dataclasses.replace(t, broken=t.broken | {"brickagent.catalog", "brickmagination.kit"})
+    monkeypatch.setattr(guard, "_cache", broken)
+    for code in ("import brickagent.catalog", "from brickagent.catalog import canonical", "from brickagent import catalog",
+                 "import brickagent.catalog as c", "from brickmagination import kit", "from brickmagination.kit import put",
+                 "import brickmagination.kit"):
+        assert check_source(code), code
+    assert check_source("from brickmagination import kit as _kit")  # a private alias is rejected like in every other import form
+
+
+def test_an_unavailable_table_build_rejects_everything_and_is_retried(monkeypatch):
+    from brickmagination import guard
+
+    monkeypatch.setattr(guard, "_cache", None)
+    monkeypatch.setattr(guard, "_build_tables", lambda: guard._UNAVAILABLE)
+    v = check_source("import math\n")
+    assert v and "could not start" in v[0]
+    assert guard._cache is None  # the failure was not remembered
+    monkeypatch.undo()
+    assert check_source("import math\n") == []  # and the next call builds the tables again
+
+
+def test_the_summary_states_the_module_rule():
+    from brickmagination.guard import explain
+
+    assert "cannot be assigned, passed or returned" in explain(["line 1: x"])

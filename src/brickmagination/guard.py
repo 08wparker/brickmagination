@@ -17,9 +17,11 @@ from __future__ import annotations
 
 import ast
 import importlib
+import json
 import pkgutil
+import subprocess
+import sys
 from dataclasses import dataclass
-from functools import lru_cache
 from pathlib import Path
 from types import ModuleType
 
@@ -47,9 +49,15 @@ _MODULES = frozenset({  # standard and third-party modules that give files, proc
     "contextlib", "json", "lzma", "keyword", "re", "pb",
     # libraries that engine/helper modules import for themselves and so expose as attributes (kit.np.save, catalog.Path)
     "np", "numpy", "scipy", "pybullet", "Path", "PurePath", "platformdirs"})
+_FILE_OPS = frozenset({  # file-system and process helpers reachable on Path-like objects or re-exported by library modules
+    "write_bytes", "write_text", "read_bytes", "read_text", "mkdir", "touch", "unlink", "rmdir", "rename", "symlink_to",
+    "hardlink_to", "chmod", "files", "TemporaryDirectory", "NamedTemporaryFile", "mkdtemp", "mkstemp", "rmtree", "copyfile",
+    "copytree", "system", "popen", "Popen"})
+# Not banned on purpose: `open` and `replace` as attributes (`h.open` is an engine attribute, `str.replace` is everywhere) and
+# `run` (no allowed API is named run, but it is too common a method name to ban blind).
 # Attribute names banned wherever they appear; as bare names they are banned only when the script does not define them.
 # (Builtin names such as `open` are only banned bare: `conn.open` is a real engine attribute.)
-BANNED_ATTRS = _WRITERS | _EVALUATORS | _FRAMES | _MODULES
+BANNED_ATTRS = _WRITERS | _EVALUATORS | _FRAMES | _MODULES | _FILE_OPS
 _NEEDED_ATTRS = frozenset({"copy", "abc"})  # re-exported module names that are also ordinary attributes (list.copy, collections.abc)
 _DUNDER_NAME_OK = {"__name__"}
 _MAX_REPORTED = 8
@@ -62,6 +70,8 @@ def _why(name: str) -> str:
         return "brickagent's file writing; the harness writes and renders the model itself"
     if name in _EVALUATORS:
         return "it can evaluate strings as code"
+    if name in _FILE_OPS:
+        return "it reads or writes files or starts processes"
     if name in _FRAMES:
         return "it reaches frames and globals"
     return "it gives access to files, the network, processes or Python internals"
@@ -78,16 +88,22 @@ def _bad_component(part: str) -> bool:
 
 @dataclass(frozen=True)
 class _Tables:
+    ok: bool  # False when the tables could not be built: every script is then rejected (fail closed) and the build is retried
     allowed: frozenset[str]  # modules a script may import
-    broken: frozenset[str]  # allowed modules that failed to import here: scripts naming them are rejected (fail closed)
+    broken: frozenset[str]  # allowed modules that failed to import: scripts naming them are rejected (fail closed)
     modattrs: dict[str, dict[str, str]]  # allowed module -> {attribute: allowed module it holds}
     foreign: dict[str, frozenset[str]]  # allowed module -> attributes that hold modules outside the allowlist
-    foreign_names: frozenset[str]  # union of those names, minus the ones that are also ordinary attributes
+    foreign_objs: dict[str, frozenset[str]]  # brickagent/kit module -> attributes whose object is defined outside brickagent
+    foreign_names: frozenset[str]  # union of the foreign module names, minus the ones that are also ordinary attributes
 
 
-@lru_cache(maxsize=None)
-def _tables() -> _Tables:
-    """Built once from the fixed allowlist and the installed brickagent package; no name from a script is ever imported."""
+_PLAIN = (int, float, complex, str, bytes, bool, type(None), tuple, list, dict, set, frozenset)
+_OWN_ROOTS = ("brickagent", "brickmagination")
+
+
+def _compute() -> dict:
+    """Walk the fixed allowlist and the installed brickagent package and describe what each module exposes. Imports heavy
+    modules (pybullet, scipy), so it runs in a short-lived subprocess (see _tables). No name from a script is ever imported."""
     names = {m for m in ALLOWED_IMPORTS if m != "__future__"} | set(_EXTRA_ALLOWED)
     broken: set[str] = set()
     try:
@@ -103,13 +119,61 @@ def _tables() -> _Tables:
         except Exception:  # noqa: BLE001 - any failure to import an allowlisted module makes scripts using it be rejected
             broken.add(n)
     modattrs: dict[str, dict[str, str]] = {"brickmagination": {"kit": "brickmagination.kit"}}
-    foreign: dict[str, frozenset[str]] = {}
+    foreign: dict[str, list[str]] = {}
+    foreign_objs: dict[str, list[str]] = {}
     for n, m in mods.items():
         held = {a: v.__name__ for a, v in vars(m).items() if isinstance(v, ModuleType) and not a.startswith("_")}
         modattrs[n] = {a: t for a, t in held.items() if t in names}
-        foreign[n] = frozenset(a for a, t in held.items() if t not in names)
-    union = frozenset(a for f in foreign.values() for a in f) - _NEEDED_ATTRS
-    return _Tables(frozenset(names), frozenset(broken), modattrs, foreign, union)
+        foreign[n] = sorted(a for a, t in held.items() if t not in names)
+        if n.split(".")[0] == "brickagent" or n == "brickmagination.kit":
+            # a name this module merely imported (pathlib.Path, tempfile.TemporaryDirectory, importlib.resources.files)
+            # is not part of its API: scripts may not reach it through here
+            out = []
+            for a, v in vars(m).items():
+                if a.startswith("_") or isinstance(v, (ModuleType, *_PLAIN)):
+                    continue
+                origin = getattr(v, "__module__", None) or type(v).__module__
+                if not isinstance(origin, str) or origin.split(".")[0] not in _OWN_ROOTS:
+                    out.append(a)
+            foreign_objs[n] = sorted(out)
+    return {"allowed": sorted(names), "broken": sorted(broken), "modattrs": modattrs, "foreign": foreign,
+            "foreign_objs": foreign_objs}
+
+
+_TABLES_MARK = "BRICKMAGINATION_GUARD_TABLES:"
+_cache: _Tables | None = None
+_UNAVAILABLE = _Tables(False, frozenset(), frozenset(), {}, {}, {}, frozenset())
+
+
+def _build_tables() -> _Tables:
+    """Compute the tables in a short-lived subprocess with the scrubbed environment, so the harness does not import pybullet and
+    scipy just to check a script. Any failure returns _UNAVAILABLE."""
+    from .engine import scrubbed_env
+
+    code = f"import json; from brickmagination.guard import _compute; print({_TABLES_MARK!r} + json.dumps(_compute()))"
+    try:
+        p = subprocess.run([sys.executable, "-I", "-c", code], env=scrubbed_env(), capture_output=True, text=True,
+                           errors="replace", timeout=180)
+        line = next(ln for ln in p.stdout.splitlines() if ln.startswith(_TABLES_MARK))
+        d = json.loads(line[len(_TABLES_MARK):])
+        union = frozenset(a for f in d["foreign"].values() for a in f) - _NEEDED_ATTRS
+        return _Tables(True, frozenset(d["allowed"]), frozenset(d["broken"]), d["modattrs"],
+                       {k: frozenset(v) for k, v in d["foreign"].items()},
+                       {k: frozenset(v) for k, v in d["foreign_objs"].items()}, union)
+    except (OSError, subprocess.SubprocessError, StopIteration, ValueError, KeyError):
+        return _UNAVAILABLE
+
+
+def _tables() -> _Tables:
+    """The module tables, built once per process from the fixed allowlist. A failed build is not remembered: the next call
+    tries again (and until one works, every script is rejected)."""
+    global _cache
+    if _cache is None:
+        t = _build_tables()
+        if not t.ok:
+            return t
+        _cache = t
+    return _cache
 
 
 def allowed_modules() -> frozenset[str]:
@@ -138,60 +202,71 @@ def _resolve(node: ast.AST, bound: dict[str, str]) -> str | None:
     return None
 
 
-def _import_violations(node: ast.AST, line: int, bound: dict[str, str], out: list[str]) -> None:
+def _import_violations(node: ast.AST, line: int, bound: dict[str, str], out: list[tuple[int, str]]) -> None:
     t = _tables()
+
+    def bad(msg: str) -> None:
+        out.append((line, msg))
+
     if isinstance(node, ast.Import):
         for a in node.names:
-            bad = [p for p in a.name.split(".") + ([a.asname] if a.asname else []) if _bad_component(p)]
-            if bad:
-                out.append(f"line {line}: import of '{a.name}' is not allowed ('{bad[0]}': {_why(bad[0])})")
+            parts = [p for p in a.name.split(".") + ([a.asname] if a.asname else []) if _bad_component(p)]
+            if parts:
+                bad(f"import of '{a.name}' is not allowed ('{parts[0]}': {_why(parts[0])})")
             elif a.name not in t.allowed and a.name not in ALLOWED_IMPORTS:
-                out.append(f"line {line}: import of '{a.name}' is not allowed")
+                bad(f"import of '{a.name}' is not allowed")
             elif a.name in t.broken:
-                out.append(f"line {line}: import of '{a.name}' is not available here")
+                bad(f"import of '{a.name}' is not available here")
+            elif a.asname:
+                bound[a.asname] = a.name
             else:
-                if a.asname:
-                    bound[a.asname] = a.name
-                else:
-                    root = a.name.split(".")[0]  # `import a.b.c` binds `a`
-                    bound[root] = root
+                root = a.name.split(".")[0]  # `import a.b.c` binds `a`
+                bound[root] = root
         return
     mod = node.module or ""
     if node.level:
-        out.append(f"line {line}: relative imports are not allowed")
+        bad("relative imports are not allowed")
         return
-    for a in node.names:
-        if a.name == "*":
-            out.append(f"line {line}: star imports are not allowed; import the names you use")
+    if any(a.name == "*" for a in node.names):
+        bad("star imports are not allowed; import the names you use")
     if mod == "brickmagination":  # `from brickmagination import kit` is fine, nothing else is
         for a in node.names:
-            if a.name == "kit":
+            if a.name == "*":
+                continue
+            if a.name != "kit":
+                bad(f"'from brickmagination import {a.name}' is not allowed (only brickmagination.kit)")
+            elif a.asname and _bad_component(a.asname):
+                bad(f"importing the name '{a.asname}' is not allowed ({_why(a.asname)})")
+            elif "brickmagination.kit" in t.broken or not t.ok:
+                bad("import of 'brickmagination.kit' is not available here")
+            else:
                 bound[a.asname or "kit"] = "brickmagination.kit"
-            elif a.name != "*":
-                out.append(f"line {line}: 'from brickmagination import {a.name}' is not allowed (only brickmagination.kit)")
         return
-    bad = [p for p in mod.split(".") if mod and _bad_component(p)]
-    if bad:
-        out.append(f"line {line}: import from '{mod}' is not allowed ('{bad[0]}': {_why(bad[0])})")
+    parts = [p for p in mod.split(".") if mod and _bad_component(p)]
+    if parts:
+        bad(f"import from '{mod}' is not allowed ('{parts[0]}': {_why(parts[0])})")
         return
     if mod != "__future__" and mod not in t.allowed:
-        out.append(f"line {line}: import from '{mod}' is not allowed")
+        bad(f"import from '{mod}' is not allowed")
         return
     if mod in t.broken:
-        out.append(f"line {line}: import from '{mod}' is not available here")
+        bad(f"import from '{mod}' is not available here")
         return
     for a in node.names:
         if a.name == "*":
             continue
-        for part in (a.name, a.asname):
-            if part and _bad_component(part):
-                out.append(f"line {line}: importing the name '{part}' is not allowed ({_why(part)})")
-                break
-        else:
-            if a.name in t.foreign.get(mod, ()):
-                out.append(f"line {line}: importing the module '{a.name}' from '{mod}' is not allowed")
-            elif a.name in t.modattrs.get(mod, {}) or f"{mod}.{a.name}" in t.allowed:
-                bound[a.asname or a.name] = t.modattrs.get(mod, {}).get(a.name) or f"{mod}.{a.name}"
+        name = next((x for x in (a.name, a.asname) if x and _bad_component(x)), None)
+        full = f"{mod}.{a.name}"
+        if name:
+            bad(f"importing the name '{name}' is not allowed ({_why(name)})")
+        elif a.name in t.foreign.get(mod, ()):
+            bad(f"importing the module '{a.name}' from '{mod}' is not allowed")
+        elif a.name in t.foreign_objs.get(mod, ()):
+            bad(f"importing '{a.name}' from '{mod}' is not allowed: it is defined outside brickagent, not part of its API")
+        elif full in t.broken:
+            bad(f"import of '{full}' is not available here")
+        elif a.name in t.modattrs.get(mod, {}) or full in t.allowed:
+            bound[a.asname or a.name] = t.modattrs.get(mod, {}).get(a.name) or full
 
 
 def _bindings(tree: ast.AST) -> set[str]:
@@ -221,11 +296,14 @@ def check_source(source: str) -> list[str]:
     except SyntaxError:
         return []
     t = _tables()
-    out: list[str] = []
+    if not t.ok:
+        return ["line 1: the script check could not start (module tables unavailable); this is not your script's fault, "
+                "run it again"]
+    found: list[tuple[int, str]] = []
     bound: dict[str, str] = {}  # imported module name (or alias) -> the allowed module it is
     for node in ast.walk(tree):
         if isinstance(node, (ast.Import, ast.ImportFrom)):
-            _import_violations(node, getattr(node, "lineno", 0), bound, out)
+            _import_violations(node, getattr(node, "lineno", 0) or 0, bound, found)
     local = _bindings(tree)
     parent = {id(c): p for p in ast.walk(tree) for c in ast.iter_child_nodes(p)}
 
@@ -234,39 +312,40 @@ def check_source(source: str) -> list[str]:
         return isinstance(p, ast.Attribute) and p.value is n
 
     for node in ast.walk(tree):
-        line = getattr(node, "lineno", 0)
+        line = getattr(node, "lineno", 0) or 0
+
+        def bad(msg: str, line: int = line) -> None:
+            found.append((line, msg))
+
         if isinstance(node, ast.Name):
             if node.id in BANNED_BUILTINS:
-                out.append(f"line {line}: use of '{node.id}' is not allowed ({_why(node.id)})")
+                bad(f"use of '{node.id}' is not allowed ({_why(node.id)})")
             elif _is_dunder(node.id) and node.id not in _DUNDER_NAME_OK:
-                out.append(f"line {line}: use of '{node.id}' is not allowed")
+                bad(f"use of '{node.id}' is not allowed")
             elif node.id in BANNED_ATTRS and isinstance(node.ctx, ast.Load) and node.id not in local:
-                out.append(f"line {line}: use of '{node.id}' is not allowed ({_why(node.id)}; the script does not define it)")
+                bad(f"use of '{node.id}' is not allowed ({_why(node.id)}; the script does not define it)")
             elif node.id in bound and isinstance(node.ctx, ast.Load) and not is_base(node):
-                out.append(f"line {line}: the module '{node.id}' cannot be used as a value; only attribute access "
-                           f"('{node.id}.name') is allowed")
+                bad(f"the module '{node.id}' cannot be used as a value; only attribute access ('{node.id}.name') is allowed")
         elif isinstance(node, ast.Attribute):
             if _is_dunder(node.attr):
-                out.append(f"line {line}: dunder attribute access '.{node.attr}' is not allowed")
-                continue
-            if node.attr.startswith("_"):
-                out.append(f"line {line}: private attribute access '.{node.attr}' is not allowed")
-                continue
-            if node.attr in BANNED_ATTRS:
-                out.append(f"line {line}: attribute '.{node.attr}' is not allowed ({_why(node.attr)})")
-                continue
-            if node.attr in t.foreign_names:
-                out.append(f"line {line}: attribute '.{node.attr}' is not allowed (it names a module that allowed modules re-export)")
-                continue
-            base = _resolve(node.value, bound)
-            if base == "brickmagination" and node.attr != "kit":
-                out.append(f"line {line}: 'brickmagination.{node.attr}' is not allowed (only brickmagination.kit)")
-            elif base and node.attr in t.foreign.get(base, ()):
-                out.append(f"line {line}: '{base}.{node.attr}' is another module and is not allowed")
-            elif _resolve(node, bound) and not is_base(node) and isinstance(node.ctx, ast.Load):
-                out.append(f"line {line}: the module '{_resolve(node, bound)}' cannot be used as a value; only attribute "
-                           "access is allowed")
-    return sorted(set(out), key=lambda m: (int(m.split(":")[0].split()[1]), m))
+                bad(f"dunder attribute access '.{node.attr}' is not allowed")
+            elif node.attr.startswith("_"):
+                bad(f"private attribute access '.{node.attr}' is not allowed")
+            elif node.attr in BANNED_ATTRS:
+                bad(f"attribute '.{node.attr}' is not allowed ({_why(node.attr)})")
+            elif node.attr in t.foreign_names:
+                bad(f"attribute '.{node.attr}' is not allowed (it names a module that allowed modules re-export)")
+            else:
+                base = _resolve(node.value, bound)
+                if base == "brickmagination" and node.attr != "kit":
+                    bad(f"'brickmagination.{node.attr}' is not allowed (only brickmagination.kit)")
+                elif base and node.attr in t.foreign.get(base, ()):
+                    bad(f"'{base}.{node.attr}' is another module and is not allowed")
+                elif base and node.attr in t.foreign_objs.get(base, ()):
+                    bad(f"'{base}.{node.attr}' is defined outside brickagent and is not part of its API")
+                elif _resolve(node, bound) and not is_base(node) and isinstance(node.ctx, ast.Load):
+                    bad(f"the module '{_resolve(node, bound)}' cannot be used as a value; only attribute access is allowed")
+    return [f"line {ln}: {msg}" for ln, msg in sorted(set(found))]
 
 
 def explain(violations: list[str]) -> str:
@@ -275,7 +354,8 @@ def explain(violations: list[str]) -> str:
     return ("script rejected before running: it uses something build scripts may not use.\n"
             + "\n".join(shown) + more
             + "\nBuild scripts may import only: " + ", ".join(m for m in ALLOWED_IMPORTS if m != "__future__")
-            + ". They may not touch files, the network, the operating system, or Python internals "
+            + ". An imported module may only be used as `module.name`: it cannot be assigned, passed or returned. "
+            "They may not touch files, the network, the operating system, or Python internals "
             "(open, exec, eval, os, sys, subprocess, getattr, dunder attributes, ...). "
             "Place bricks through brickagent and brickmagination.kit only.")
 

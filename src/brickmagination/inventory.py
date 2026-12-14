@@ -2,7 +2,7 @@
 
 Two sources: the Rebrickable web service (`--sets`), or a local JSON file of rows (`--from-legobuilder-db`).
 Either way the rows are totalled by part and colour, mapped to the engine's part stems and colour names, reduced by
-the rules in the `[inventory]` table of config/basic_palette.toml, and written as a palette.json in the same format as
+the rules in the `[inventory]` table of src/brickmagination/data/basic_palette.toml, and written as a palette.json in the same format as
 the basic palette (stock counts per part and colour, read by the engine through BRICKAGENT_SET).
 
 Only the API key and set numbers are ever sent to Rebrickable. Raw responses are cached on disk, so a rerun is offline.

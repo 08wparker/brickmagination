@@ -447,7 +447,7 @@ def _thin_sheets(vx: Voxels, axis: int) -> list[Finding]:
             "depth", 0.7,
             f"free-standing one-stud sheet at {name}={w[name][0]}: {len(idx[0])} cells, {_where_text(w)} "
             f"({_parts_text(vx, idx)}); nothing joins it to structure behind it",
-            f"give it depth: add a wall, floor or roof running back from its edges, or thicken it to 2+ studs", w))
+            "give it depth: add a wall, floor or roof running back from its edges, or thicken it to 2+ studs", w))
     return out
 
 
@@ -826,9 +826,9 @@ def measure_parts(vx: Voxels, brief: dict | None, cap: int | None) -> dict:
     # adjacent 1x1 parts of the same colour on the same level that one 1x2 (or 2x1) piece could replace
     where = {tuple((vx.boxes[i][0], vx.boxes[i][2], vx.boxes[i][4])): i for i in ones}
     pairs = []
-    for (x, l, z), i in where.items():
+    for (x, lv, z), i in where.items():
         for dx, dz in ((1, 0), (0, 1)):
-            j = where.get((x + dx, l, z + dz))
+            j = where.get((x + dx, lv, z + dz))
             if j is not None and parts[j]["color"] == parts[i]["color"] and \
                     vx.boxes[i][3] - vx.boxes[i][2] == vx.boxes[j][3] - vx.boxes[j][2]:
                 pairs.append((i, j))

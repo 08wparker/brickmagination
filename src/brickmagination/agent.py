@@ -8,7 +8,6 @@ from __future__ import annotations
 
 import io
 import json
-import os
 import re
 import shutil
 import sys
@@ -171,7 +170,7 @@ class Run:
         s.script, s.mpd = code, (mpd if mpd.exists() else None)
         if res.report is None:
             s.report = None
-            err = "\n".join(l for l in res.stderr.splitlines() if not l.startswith("pybullet build time"))
+            err = "\n".join(ln for ln in res.stderr.splitlines() if not ln.startswith("pybullet build time"))
             tail = "script timed out after %gs" % self.script_timeout if res.timed_out else err.strip()[-1800:]
             s.error = tail or f"script exited with code {res.exit_code} and produced no report"
             out = {"ok": False, "error": "the script did not run to completion", "traceback_tail": s.error}

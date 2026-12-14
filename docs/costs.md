@@ -90,6 +90,8 @@ from token counts (Gemini input without the 1.25x). kimi-k3p1-pro has no list pr
 | gpt-6.1-sol | 100 | 11 | $0.29 | 3.6 min | 19 |
 | gpt-6.2-astra | 100 | 8 | $0.62 | 2.1 min | 24 |
 
+Note: gpt-6.3-astra was run once on a different 100-piece character figure (not published) with the same settings: valid, 100 parts, 13 turns, about $1.43 at list price (148,701 input / 5,931 output tokens, cache discounts not counted), 3.0 min build; not directly comparable with the rows above.
+
 ## Default caps and what to set
 
 Defaults: `--max-cost 3.00`, `--max-turns 25`, `--wall-clock 1800` s, `--max-output-tokens 250000`, `--max-renders 20`, and a part

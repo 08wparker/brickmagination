@@ -236,6 +236,8 @@ def test_per_provider_cost_and_limits():
     assert estimate_cost("anthropic:claude-opus-5-5", 1_000_000, 1_000_000) == 24.0
     assert estimate_cost("claude-fable-5-2", 1_000_000, 0) == 8.0 and estimate_cost("claude-sonnet-5-5", 0, 1_000_000) == 10.0
     assert estimate_cost("openai:gpt-6.1-terra", 1_000_000, 1_000_000) == 6.0
+    assert estimate_cost("gpt-6.3-astra", 148_701, 5_931) == pytest.approx(1.4268, abs=5e-5)  # 8/40 per 1M, list price
+    assert estimate_cost("gpt-6.3-astra", 1_000_000, 0) == estimate_cost("gpt-6.2-astra", 1_000_000, 0) == 8.0
     for unpriced in ("claude-haiku-5-5", "gpt-x", "gpt-6.2-sol", "openai-compatible:claude-opus-5-5", "openai-compatible:gpt-5.5", "fake-model"):
         assert estimate_cost(unpriced, 1, 1) is None
     with pytest.raises(ProviderError, match="unknown provider"):  # a malformed spec is not silently priced with defaults

@@ -89,7 +89,7 @@ Chat Completions tool messages carry text.
 ## OpenAI models and the Responses API
 
 The Chat Completions adapter cannot drive the build loop on the current GPT-6 models: OpenAI's pages say tool calling
-requires the Responses API for GPT-6 Astra, GPT-6.1 Sol, GPT-6.1 Terra, GPT-6.2 Astra and GPT-6.2 Sol, and GPT-6 Luna
+requires the Responses API for GPT-6 Astra, GPT-6.1 Sol, GPT-6.1 Terra, GPT-6.2 Astra, GPT-6.2 Sol and GPT-6.3 Astra, and GPT-6 Luna
 supports Chat Completions function calling only with `reasoning_effort` set to `none`. A Responses adapter would use
 `POST /v1/responses` with `instructions`, `input` items, flat `{"type": "function", "name", ...}` tools, `max_output_tokens`
 and `reasoning.effort`, read `function_call` output items (`call_id`, `arguments`), answer with `function_call_output`
@@ -121,3 +121,5 @@ from token counts (Gemini input without the 1.25x). kimi-k3p1-pro has no list pr
 | gemini-4-neon | 108 | 5 | $0.74 | 6.8 min | 23 |
 | gpt-6.1-sol | 100 | 11 | $0.29 | 3.6 min | 19 |
 | gpt-6.2-astra | 100 | 8 | $0.62 | 2.1 min | 24 |
+
+Note: gpt-6.3-astra was run once on a different 100-piece character figure (not published) with the same settings: valid, 100 parts, 13 turns, about $1.43 at list price (148,701 input / 5,931 output tokens, cache discounts not counted), 3.0 min build; not directly comparable with the rows above.

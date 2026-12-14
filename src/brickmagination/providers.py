@@ -50,7 +50,7 @@ PRICES = {
     "claude-opus-5-5": (4.0, 20.0),
     "claude-sonnet-5-5": (2.0, 10.0),
     # OpenAI standard rates for prompts up to 272K input tokens (above that: 2x input, 1.5x output), from the model pages
-    # and changelog on developers.openai.com, 2026-12-12. Not found, so left out: gpt-6.2-sol, gpt-6.3-astra, gpt-6-astra.
+    # and changelog on developers.openai.com, 2026-12-12. gpt-6.3-astra is the same rate as gpt-6.2-astra (checked 2026-12-14). Not found, so left out: gpt-6.2-sol, gpt-6-astra.
     # Fireworks serverless Standard rates (docs.fireworks.ai/serverless/pricing, 2026-12-12), keyed by the last part of the
     # model path (accounts/fireworks/models/<this>). Open-weight models: input is multiplied by nothing.
     "kimi-k3": (3.0, 15.0),
@@ -62,6 +62,7 @@ PRICES = {
     "gpt-6.1-sol": (2.0, 10.0),
     "gpt-6.1-terra": (1.0, 5.0),
     "gpt-6.2-astra": (8.0, 40.0),
+    "gpt-6.3-astra": (8.0, 40.0),
     "gpt-5.5": (5.0, 30.0),
     "gpt-5.5-pro": (30.0, 180.0),
 }

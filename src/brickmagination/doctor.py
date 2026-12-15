@@ -121,9 +121,10 @@ def check_personal_palette() -> Check:
 CHECKS = (check_python, check_brickagent, check_script_check, check_meshes, check_lpub3d, check_key, check_personal_palette)
 
 
-def run_doctor(out=None) -> int:
+def run_doctor(out=None, skip_keys: bool = False) -> int:
+    """skip_keys: for the Claude Code skill, which calls no model API, so a missing key is not a failure."""
     out = out or sys.stdout
-    results = [c() for c in CHECKS]
+    results = [c() for c in CHECKS if not (skip_keys and c is check_key)]
     for r in results:
         print(f"[{'ok' if r.ok else 'FAIL'}] {r.name}: {r.detail}", file=out)
         if not r.ok:

@@ -93,6 +93,33 @@ uv run brickmagination run "a pirate galleon with no sails, about 1,000 pieces" 
   --max-turns 80 --wall-clock 7200 --max-output-tokens 2000000 --max-renders 50
 ```
 
+## Use it as a Claude Code skill (no API key, no install)
+
+The [brickmagination skill](plugin/skills/brickmagination/SKILL.md) makes Claude the designer. Claude writes the brief and the
+build script, checks it with the engine, looks at the renders and makes the PDF. It needs no API key, no `.env` and no clone of
+this repository. The skill folder carries its own copy of the code it needs, and its `scripts/bmag.py` lists its dependencies
+inline, so `uv run` installs them on first use.
+
+Install it in Claude Code as a plugin:
+
+```
+claude plugin marketplace add 08wparker/brickmagination
+claude plugin install brickmagination@brickmagination
+```
+
+Or copy `plugin/skills/brickmagination/` to `~/.claude/skills/brickmagination/`. Then ask for a model ("build a small yellow
+duck from bricks and make the instructions"), or run `/brickmagination:brickmagination` (`/brickmagination` for a copied
+folder). Inside a clone of this repository the skill is already active through `.claude/skills/`.
+
+You still need [uv](https://docs.astral.sh/uv/), the BrickNet collision meshes (about 1 GB, downloaded once; the skill offers
+to fetch them) and [LPub3D](https://www.lpub3d.io/) for renders and the PDF. The skill checks all three on first use. It covers
+the core path: brief, build, check, views, instructions, measured review, and building from the sets you own. Model
+comparison, unattended runs with spending caps, and the experimental by-sections path stay in the command line below.
+
+The skill runs Claude's build scripts with the same static check and restrictions as model-written ones: read
+[SECURITY.md](SECURITY.md). Maintainers: the skill's copy of the code is generated from `src/` by `python scripts/sync_skill.py`,
+and a test fails if the two differ.
+
 ## Build only from bricks you own
 
 By default a build may use any basic shape in the basic colours, as many as it likes. You can limit it to the sets you own. The

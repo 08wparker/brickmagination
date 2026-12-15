@@ -65,7 +65,7 @@ def check_lpub3d() -> Check:
     path = lpub.lpub3d_bin()
     ok = lpub.available()
     return Check("LPub3D", ok, path if ok else f"not found at {path}",
-                 "Install LPub3D from https://www.lpub3d.io/ (macOS: put LPub3D.app in /Applications), or set the "
+                 "Install LPub3D from https://sourceforge.net/projects/lpub3d/ (macOS: put LPub3D.app in /Applications), or set the "
                  "environment variable LPUB3D_BIN to the LPub3D executable. Needed for renders and the instructions PDF.")
 
 

@@ -19,10 +19,21 @@ folders are made, under `runs/`. Below, `bmag` is short for that whole command.
    pybullet fails to compile, run once with `CFLAGS="-Dfdopen=fdopen"` set.
 2. `bmag doctor` checks Python, brickagent, the script check, the BrickNet collision meshes and LPub3D, and prints the fix for
    anything that fails.
-3. Missing meshes: `bmag fetch-meshes` downloads them once (about 1 GB). Tell the user the size before you start it.
-4. Missing LPub3D: the user installs it from <https://www.lpub3d.io/> (macOS: LPub3D.app in /Applications; elsewhere set
-   `LPUB3D_BIN` to the executable). Without it you can still design and check builds, but cannot render views or make the PDF.
-   Say so and ask whether to go on without it.
+
+Two outside pieces are required for the full skill. Neither can be bundled, and the original command-line tool needs them too:
+
+3. **BrickNet collision meshes** (about 1 GB, downloaded once). The engine needs them for every check, so nothing can be
+   validated without them. Tell the user the size, and with their go-ahead run `bmag fetch-meshes`. It takes a few minutes.
+   Set `BRICKNET_DATA` to keep them in another folder.
+4. **LPub3D** (a free desktop app) renders the views and makes the instructions PDF. Give the user these steps:
+   - Download it from <https://sourceforge.net/projects/lpub3d/> (the Download button, or Files for other versions). On
+     macOS that is a `.dmg`: open it and drag `LPub3D.app` into `/Applications`. If macOS refuses to open it the first time,
+     Control-click the app, choose Open, and confirm.
+   - Installed anywhere else, or on Linux: set `LPUB3D_BIN` to the LPub3D executable before running the commands.
+   - Then run `bmag doctor` again.
+
+   Without LPub3D you can still design and validate a build (steps 1 to 4 below, without `view`), but not render it or make the
+   PDF. Say so, and ask whether to wait for the install or carry on with validation only.
 
 ## 1. Start a run
 
